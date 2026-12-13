@@ -1,0 +1,12 @@
+{
+  "domain": "modern_schedule",
+  "name": "Modern-Schedule",
+  "codeowners": ["@Letasil"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "panel_custom", "schedule", "websocket_api"],
+  "documentation": "https://github.com/Letasil/Modern-Schedule",
+  "issue_tracker": "https://github.com/Letasil/Modern-Schedule/issues",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "version": "1.0.0"
+}
