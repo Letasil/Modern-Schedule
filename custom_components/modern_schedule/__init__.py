@@ -15,6 +15,7 @@ from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 
+
 DOMAIN = "modern_schedule"
 LOG = logging.getLogger(__name__)
 MISSING = {"unavailable", "unknown"}
@@ -58,11 +59,9 @@ class Controller:
     def changed(self, event):
         eid = event.data["entity_id"]
         old, new = event.data.get("old_state"), event.data.get("new_state")
-        if not new or new.state in MISSING:
-            return
-        recovered = not old or old.state in MISSING
+        recovered = new is not None and new.state not in MISSING and (not old or old.state in MISSING)
         for climate, profile in self.profiles.items():
-            if eid == self.schedule_entity(profile) or (
+            if eid in (self.schedule_entity(profile),profile.get("holiday"),profile.get("vacation")) or (
                 recovered and eid in (climate, profile.get("priority_entity"))
             ):
                 self.hass.async_create_task(self.apply(climate))
@@ -78,6 +77,18 @@ class Controller:
                 return
             active = schedule.state == "on"
             attrs = schedule.attributes if active else {}
+            # A vacation overrides a holiday. Missing sensors do not override the schedule.
+            attrs = dict(attrs)
+            for key in ("vacation", "holiday"):
+                sensor = profile.get(key)
+                if sensor and self.hass.states.is_state(sensor, "on"):
+                    attrs = {"ms_profile": profile.get(key + "_profile")}
+                    if key == "vacation" and profile.get("vacation_priority"):
+                        attrs["ms_priority"] = profile["vacation_priority"]
+                    break
+            preset = self.entry.options.get("presets", {}).get(attrs.get("ms_profile"))
+            if preset:
+                attrs["ms_temperature"] = preset["temperature"]
             state = self.hass.states.get(climate)
             if state and state.state not in MISSING and state.attributes.get("supported_features", 0) & 1:
                 try:
@@ -90,7 +101,10 @@ class Controller:
             target = self.hass.states.get(eid) if eid else None
             if target and target.state not in MISSING:
                 try:
-                    value = priority_value(target, attrs.get("ms_priority", profile["priority"]))
+                    option = attrs.get("ms_priority")
+                    if option not in target.attributes.get("options", []):
+                        option = profile["priority"]
+                    value = priority_value(target, option)
                     if target.state != value:
                         await self.hass.services.async_call("input_select", "select_option", {"entity_id":eid, "option":value}, blocking=True)
                 except (HomeAssistantError, KeyError, ValueError, TypeError) as exc:
@@ -113,6 +127,12 @@ def profiles(hass, connection, msg):
         vol.Required("helper"): str, vol.Required("comfort"): vol.Coerce(float),
         vol.Required("eco"): vol.Coerce(float), vol.Optional("priority_entity"): cv.entity_id,
         vol.Optional("priority"): vol.Any(str, int, float),
+        vol.Optional("holiday"): cv.entity_id,
+        vol.Optional("holiday_profile"): str,
+        vol.Optional("vacation"): cv.entity_id,
+        vol.Optional("vacation_profile"): str,
+        vol.Optional("vacation_priority"): str,
+        vol.Optional("category"): str,
     }),
 })
 @ws.require_admin
@@ -144,23 +164,74 @@ async def configure(hass, connection, msg):
                 if not target:
                     raise ValueError("Prioritätsentität fehlt")
                 p["priority"] = priority_value(target, p.get("priority"))
+            for key, domains in (("holiday", ("binary_sensor.",)), ("vacation", ("binary_sensor.", "input_boolean."))):
+                if key in p and not p[key].startswith(domains):
+                    raise ValueError("Unzulässiger Sensor")
             values[climate] = p
     except (ValueError, KeyError, TypeError) as exc:
         connection.send_error(msg["id"], "invalid_profile", str(exc))
         return
-    hass.config_entries.async_update_entry(ctl.entry, options={"profiles": values})
+    hass.config_entries.async_update_entry(ctl.entry, options={**ctl.entry.options,"profiles": values})
     await ctl.apply(climate)
     connection.send_result(msg["id"])
 
 
+@ws.websocket_command({vol.Required("type"): DOMAIN + "/settings",
+    vol.Optional("presets"): dict, vol.Optional("previous"): dict})
+@ws.require_admin
+@ws.async_response
+async def settings(hass, connection, msg):
+    ctl = hass.data.get(DOMAIN)
+    if not ctl:
+        connection.send_error(msg["id"], "not_loaded", "Modern-Schedule ist nicht geladen")
+        return
+    presets = ctl.entry.options.get("presets", {})
+    if "presets" in msg:
+        if msg.get("previous") != presets:
+            connection.send_error(msg["id"], "conflict", "Profile neu laden")
+            return
+        try:
+            proposed = msg["presets"]
+            for key, item in proposed.items():
+                if not isinstance(item["name"], str) or not item["name"].strip() or not isfinite(float(item["temperature"])):
+                    raise ValueError
+            for profile in ctl.profiles.values():
+                for field in ("vacation_profile", "holiday_profile"):
+                    if field in profile and profile[field] not in proposed:
+                        raise ValueError
+        except (ValueError, KeyError, TypeError):
+            connection.send_error(msg["id"], "invalid", "Profil ungültig oder in Verwendung")
+            return
+        presets = proposed
+        hass.config_entries.async_update_entry(ctl.entry, options={**ctl.entry.options,"presets": presets})
+        for climate in ctl.profiles:
+            await ctl.apply(climate)
+    registry = er.async_get(hass)
+    mapping = {e.unique_id:e.entity_id for e in registry.entities.values() if e.platform=="schedule" and e.domain=="schedule"}
+    connection.send_result(msg["id"], {"presets":presets,"entities":mapping})
+
+
 async def async_setup(hass, config):
     await hass.http.async_register_static_paths([StaticPathConfig("/modern_schedule_assets", str(Path(__file__).parent / "frontend"), False)])
+    ws.async_register_command(hass, settings)
+    async def apply_room(call):
+        ctl = hass.data.get(DOMAIN)
+        if ctl:
+            await ctl.apply(call.data["climate"])
+    hass.services.async_register(DOMAIN, "apply_room", apply_room, schema=vol.Schema({vol.Required("climate"): cv.entity_id}))
     ws.async_register_command(hass, profiles)
     ws.async_register_command(hass, configure)
     return True
 
 
 async def async_setup_entry(hass, entry):
+    if "presets" not in entry.options:
+        values = {"comfort": ("Komfort", 22), "eco": ("Eco", 18), "night": ("Nacht", 19),
+                  "away": ("Abwesend", 16), "frost": ("Frostschutz", 7)}
+        fahrenheit = hass.config.units.temperature_unit == "°F"
+        presets = {k: {"name": name, "temperature": round(temp*1.8+32) if fahrenheit else temp}
+                   for k, (name,temp) in values.items()}
+        hass.config_entries.async_update_entry(entry, options={**entry.options, "presets": presets})
     ctl = Controller(hass, entry)
     await panel_custom.async_register_panel(hass, frontend_url_path="modern-schedule", webcomponent_name="modern-schedule-panel", sidebar_title="Modern-Schedule", sidebar_icon="mdi:calendar-clock", module_url="/modern_schedule_assets/panel.js?v=1.0.0", require_admin=True)
     hass.data[DOMAIN] = ctl

@@ -1,22 +1,69 @@
 # Modern-Schedule 1.0.0
 
-Heizungswochenpläne für Home Assistant mit nativen Schedule-Helfern, Komfort- und Eco-Temperatur sowie optionaler Raum- und Blockpriorität über einen input_select-Helfer. Deutsche Admin-Oberfläche in der Glasoptik von Modern-Thermostat.
+Modern-Schedule ist eine Heizungssteuerung von [SmartSphere](https://www.smart-sphere.eu/) für Home Assistant. Eine Lovelace-Karte verbindet die Raumübersicht mit der Wochenplanung. Die Integration führt die Temperaturwechsel auch bei geschlossenem Browser aus.
+
+**Entwicklungsstand** · Die hier gezeigte Einzelkarte wird auf dem Entwicklungszweig getestet. Das veröffentlichte Paket v1.0.0 enthält die frühere Seitenleistenansicht.
+
+![Wochenplan mit Komfort- und Nachtblöcken](docs/week-dark.png)
+
+## Screenshots
+
+| Raumübersicht | Zeitblock mit Temperatur und Priorität |
+| --- | --- |
+| ![Räume im dunklen Design](docs/rooms-dark.png) | ![Zeitblock im dunklen Design](docs/editor-dark.png) |
+| ![Räume im hellen Design](docs/rooms-light.png) | ![Zeitblock im hellen Design](docs/editor-light.png) |
+
+![Wochenplan im hellen Design](docs/week-light.png)
+
+Die Beispielinstallation zeigt drei Räume. Büro und Besprechung nutzen denselben Plan. Der Empfang hat einen eigenen Plan ohne zugeordnete Priorität.
 
 ## Installation
 
-1. Im GitHub-Release **v1.0.0** den Anhang **modern_schedule.zip** herunterladen.
-2. Den Inhalt unter **config/custom_components/modern_schedule/** entpacken. Dort muss **manifest.json** direkt liegen.
-3. Home Assistant neu starten. Unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** **Modern-Schedule** auswählen. Im Seitenmenü **Modern-Schedule** öffnen.
-4. Alternativ das GitHub-Repository in HACS als benutzerdefiniertes Repository der Kategorie Integration hinzufügen, installieren und danach Schritt 3 ausführen. Für dieses private Repository ist berechtigter GitHub-Zugriff erforderlich.
+1. Für einen Test dieses Zweigs den Ordner **custom_components/modern_schedule/** vollständig in das Verzeichnis **custom_components/** neben deiner configuration.yaml kopieren. Für eine freigegebene Version den Inhalt des passenden Release-Anhangs **modern_schedule.zip** in **custom_components/modern_schedule/** entpacken.
+2. Home Assistant neu starten. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Modern-Schedule** auswählen. Für die Bearbeitung ist ein Administratorkonto erforderlich.
+3. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/modern_schedule_assets/panel.js?v=1.0.0` als JavaScript-Modul hinzufügen. Die Ressourcenverwaltung setzt gegebenenfalls den erweiterten Benutzermodus voraus.
+4. Eine manuelle Karte hinzufügen. Die gleiche Oberfläche ist auch über die Seitenleiste erreichbar.
 
-## Raum und Priorität
+```yaml
+type: custom:modern-schedule
+mode: dashboard
+```
 
-Unter **Raum einrichten** einen vorhandenen, in der HA-Oberfläche editierbaren Schedule-Helfer auswählen oder einen neuen anlegen lassen. Neu angelegte Helfer sind auch unter **Einstellungen → Geräte & Dienste → Helfer** sichtbar. Ein automatisch benannter vorhandener Helfer desselben Thermostats wird wiederverwendet. YAML-Zeitpläne werden im HA-YAML verwaltet und erscheinen nicht in der Auswahl.
+## HACS
 
-Komfort und Eco in der Temperatureinheit der Installation einstellen. Optional einen **input_select** als Prioritätsentität zuordnen. In der Gesamtübersicht lässt sich die Raumpriorität direkt ändern. Jeder Zeitblock erbt sie oder erhält eine eigene Option. Bei einem aktiven Block mit eigener Priorität greift die geänderte Raumpriorität beim nächsten erbenden Block oder außerhalb der Blöcke. Ohne zugeordneten input_select entfallen die Prioritätsfelder im Wochenplan und in der Übersicht. Raumprioritäten beschreiben die Optionen deiner Installation; deren Bedeutung für Wärmeerzeuger oder andere Gewerke bestimmt deine bestehende Regelung.
+In HACS unter **Benutzerdefinierte Repositories** die Adresse `https://github.com/Letasil/Modern-Schedule` als **Integration** eintragen. Private Repositories erfordern entsprechenden Zugriff. HACS installiert das veröffentlichte Paket. Nach dem Neustart die Integration einrichten und für Versionen mit Einzelkarte die Dashboard-Ressource hinzufügen.
 
-## Woche bearbeiten
+## Konfiguration und Beispiele
 
-Im Wochenplan eine freie Fläche ziehen, einen vorhandenen Block verschieben oder seinen Rand ziehen. Im anschließenden Dialog Zeiten und Werte prüfen und **Speichern** wählen. Über **+** sind Blöcke auch ohne Ziehen anlegbar. Ein Klick öffnet den Editor mit **Von**, **Bis**, **Komfort/Eigene Temperatur**, optionaler Priorität und **Löschen**. Ziehen rastet auf 15 Minuten ein, die Eingabefelder erlauben Minuten. Für einen Block über Mitternacht zwei Blöcke mit Tagesende **24:00** bzw. Tagesbeginn **00:00** verwenden. Berührende Blöcke sind möglich, überlappende werden abgewiesen.
+Mit **Neu** einen nativen Home-Assistant-Zeitplan erstellen. Alternativ einen vorhandenen, in der Oberfläche editierbaren Helfer auswählen. YAML-Zeitpläne werden in YAML gepflegt. Modern-Schedule speichert die Zeitblöcke ausschließlich im Schedule-Helfer. Im oberen Menü kannst du Pläne kopieren, umbenennen und nach dem Lösen aller Zuordnungen löschen.
 
-Der Zeitplan läuft serverseitig bei geschlossenem Browser. Ein aktiver Block ohne eigenen Sollwert verwendet Komfort; außerhalb der Blöcke gilt Eco. Beim Aktivieren eines Plans werden die aktuell gültigen Werte sofort angewendet. Unterstützt werden Heizthermostate mit einem einzelnen Sollwert. Die Integration sendet Solltemperaturen und Prioritätsoptionen; sie wechselt keinen HVAC-Modus. Änderungen werden bei Helferereignissen, Neustart und Wiederverfügbarkeit angewendet. Ein gemeinsam genutzter Zeitplan steuert alle zugeordneten Räume. Fremde Blockdaten bleiben beim Bearbeiten erhalten. **Plan deaktivieren** löst die Raumzuordnung und erhält den nativen Helfer.
+Unter **Räume → Zuordnen** für jedes Thermostat einen Helfer auswählen. Die Auswahl **Neuen Helfer erstellen** erzeugt bei Bedarf einen Zeitplan. Mehrere Thermostate können denselben Helfer verwenden. Die Anzeige nutzt die Bereichszuordnung der Entität und ersatzweise die des Geräts. Heizgeräte benötigen einen einzelnen Sollwert und einen Heizmodus.
+
+**Beispiel für einen gemeinsamen Plan** · Büro und Besprechung demselben Helfer zuweisen. Montag 04:00 bis 08:00 als Komfort eintragen. Beide Thermostate verwenden ihre jeweilige Komforttemperatur. Ein eigenes Profil mit 20 °C gilt für beide. Außerhalb der Blöcke gilt der Eco-Wert des jeweiligen Thermostats.
+
+**Woche** · Auf freier Fläche ziehen, einen Block verschieben oder die Ränder ziehen. Mit **+** einen Block ohne Ziehen anlegen. Im Dialog Anfang, Ende, Profil und gegebenenfalls die Priorität festlegen. Das Raster umfasst 15 Minuten. Der Editor übernimmt vorhandene abweichende Zeiten. Für Zeiträume über Mitternacht zwei Blöcke bis 24:00 und ab 00:00 verwenden. **Tage kopieren** ersetzt die ausgewählten Zieltage.
+
+**Profile** · Komfort, Eco, Nacht, Abwesend und Frostschutz stehen als bearbeitbare Profile bereit. Eigene Profile lassen sich anlegen, bearbeiten und nach dem Entfernen aller Verwendungen löschen. Die Raumwerte für Komfort und Eco bleiben individuell konfigurierbar.
+
+**Prioritäten** · Über **Profile → Input Select +** einen Helfer anlegen oder eine Option ergänzen. Unter **Zuordnen** den passenden input_select wählen. Die Übersicht setzt die Raumpriorität. Ein Block kann die Raumpriorität übernehmen oder eine eigene Option wählen. Bei mehreren Geräten stehen die gemeinsamen Optionen zur Verfügung.
+
+**Feiertag und Urlaub** · Ein aktiver binary_sensor kann ein Feiertagsprofil setzen. Für Urlaub sind input_boolean und binary_sensor verfügbar. Urlaub hat Vorrang vor Feiertag und Wochenplan. Ein fehlender oder nicht verfügbarer Sensor aktiviert keine Ausnahme.
+
+**Automationen** · Beim Zuordnen wird pro Thermostat eine Automation mit stabiler ID angelegt oder aktualisiert. Der Bereich kommt aus Home Assistant. Für die Kategorie einen vorhandenen Namen auswählen oder einen neuen eingeben. Die Installation benötigt die native Bearbeitung von Automationen mit eingebundener automations.yaml. Bei einem Konflikt mit einer fremden Automation wird der Vorgang abgebrochen.
+
+## FAQ
+
+**Warum fehlt die Priorität?** Ohne zugeordneten input_select mit verfügbaren Optionen blendet die Karte das Feld aus.
+
+**Was bleibt beim Lösen einer Zuordnung erhalten?** Der native Zeitplan bleibt für andere Geräte verfügbar.
+
+**Warum ändert sich der Heizmodus nicht?** Die Regelung übermittelt Sollwerte an das Thermostat. Der Betriebsmodus wird am Gerät festgelegt.
+
+## SmartSphere
+
+[SmartSphere](https://www.smart-sphere.eu/) · [Modern-Thermostat](https://github.com/Letasil/Modern-Thermostat) · [Modern Shutter](https://github.com/Letasil/modern-shutter)
+
+## Changelog
+
+- **In Entwicklung** · Einzelkarte mit Lit und TypeScript, Bereiche, Profile, Tageskopien, Zeitplanverwaltung, Prioritätsoptionen, Feiertags- und Urlaubssteuerung sowie native Automationen mit Kategorie und Raum.
+- **1.0.0** · Erste Seitenleistenansicht mit nativen Schedule-Helfern, Komfort, Eco und optionaler Priorität.

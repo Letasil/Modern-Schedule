@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="de">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><link rel="icon" href="data:," /><title>Modern-Schedule · Vorschau</title
+  ><style>
+    body {
+      background: #12161c;
+      color: #f4f6fa;
+      font: 15px system-ui;
+      margin: 0;
+      padding: 12px;
+      --primary-text-color: #f4f6fa;
+      --secondary-text-color: #b9c3cf;
+      --card-background-color: #1c2128;
+      --primary-background-color: #1c2128;
+    }
+    body.light {
+      background: #e8eef5;
+      --primary-text-color: #162230;
+      --secondary-text-color: #46566c;
+      --primary-background-color: white;
+      --card-background-color: #fff;
+      --divider-color: #1c212831;
+      color: #162230;
+    }
+    modern-schedule {
+      display: block;
+      max-width: 1120px;
+      margin: auto;
+      border-radius: 20px;
+      overflow: hidden;
+    }</style
+  ><modern-schedule></modern-schedule>
+  <script type="module">
+    import "../custom_components/modern_schedule/frontend/panel.js";
+    const card = document.querySelector("modern-schedule");
+    const helpers = [
+      { name: "Wochentags · Büro", id: "buero" },
+      { name: "Empfang", id: "empfang" },
+    ];
+    const days = [
+      "monday",
+      "tuesday",
+      "wednesday",
+      "thursday",
+      "friday",
+      "saturday",
+      "sunday",
+    ];
+    for (const [i, d] of days.entries())
+      helpers[0][d] = [
+        {
+          from: i < 5 ? "04:00:00" : "06:00:00",
+          to: i < 5 ? "08:00:00" : "10:00:00",
+          data: {},
+        },
+        {
+          from: "17:00:00",
+          to: "21:00:00",
+          data: { ms_profile: "night", ms_priority: "Gäste" },
+        },
+      ];
+    const rooms = {},
+      presets = {
+        comfort: { name: "Komfort", temperature: 22 },
+        eco: { name: "Eco", temperature: 18 },
+        night: { name: "Nacht", temperature: 19 },
+        away: { name: "Abwesend", temperature: 16 },
+        frost: { name: "Frostschutz", temperature: 7 },
+      };
+    const states = {},
+      entities = {},
+      areas = {},
+      schedules = {},
+      categories = [],
+      automations = {};
+    for (const [i, name] of ["Büro", "Empfang", "Besprechung"].entries()) {
+      const key = ["buero", "empfang", "meeting"][i],
+        id = "climate." + key;
+      areas[key] = { name };
+      entities[id] = { area_id: key };
+      states[id] = {
+        state: "heat",
+        attributes: {
+          friendly_name: "Heizkörper " + name,
+          temperature: 22,
+          current_temperature: [21.4, 20.8, 21.1][i],
+          min_temp: 5,
+          max_temp: 30,
+          hvac_modes: ["heat", "off"],
+          supported_features: 1,
+        },
+      };
+      rooms[id] = {
+        comfort: 22,
+        eco: 18,
+        helper: i === 1 ? "empfang" : "buero",
+        category: "Heizung",
+      };
+      if (i !== 1)
+        Object.assign(rooms[id], {
+          priority_entity: "input_select." + key,
+          priority: "Normal",
+        });
+      states["input_select." + key] = {
+        state: "Normal",
+        attributes: {
+          friendly_name: "Priorität " + name,
+          options: [
+            "Normal",
+            "Homeoffice",
+            "Homeoffice mit Kind",
+            "Gäste",
+            "Urlaub",
+          ],
+        },
+      };
+      schedules[key] = "schedule." + key;
+      states[schedules[key]] = {
+        state: "on",
+        attributes: { next_event: "2026-12-14T08:00:00+01:00" },
+      };
+    }
+    states["binary_sensor.feiertag"] = {
+      state: "off",
+      attributes: { friendly_name: "Feiertag" },
+    };
+    states["input_boolean.urlaub"] = {
+      state: "off",
+      attributes: { friendly_name: "Urlaub" },
+    };
+    card.hass = {
+      states,
+      areas,
+      entities,
+      devices: {},
+      config: {
+        unit_system: { temperature: "°C" },
+        time_zone: "Europe/Berlin",
+      },
+      language: "de",
+      async callApi(method, path, data) {
+        if (method === "GET") {
+          if (!automations[path]) throw { status: 404 };
+          return structuredClone(automations[path]);
+        }
+        if (method === "DELETE") delete automations[path];
+        else automations[path] = structuredClone(data);
+      },
+      async callWS({ type, ...arg }) {
+        switch (type) {
+          case "config/category_registry/list":
+            return structuredClone(categories);
+          case "config/category_registry/create": {
+            const c = { category_id: "heat", name: arg.name };
+            categories.push(c);
+            return c;
+          }
+          case "config/entity_registry/list":
+            return Object.keys(automations).map((k) => ({
+              platform: "automation",
+              unique_id: k.split("/").pop(),
+              entity_id: "automation." + k.split("/").pop(),
+            }));
+          case "config/entity_registry/update":
+            return arg;
+          case "schedule/list":
+            return structuredClone(helpers);
+          case "modern_schedule/profiles":
+            return structuredClone(rooms);
+          case "modern_schedule/settings":
+            if (arg.presets) {
+              for (const k of Object.keys(presets)) delete presets[k];
+              Object.assign(presets, arg.presets);
+            }
+            return structuredClone({ presets, entities: schedules });
+          case "schedule/create": {
+            const h = { ...arg, id: "plan_" + helpers.length };
+            helpers.push(h);
+            schedules[h.id] = "schedule." + h.id;
+            return structuredClone(h);
+          }
+          case "schedule/update": {
+            const h = helpers.find((x) => x.id === arg.schedule_id);
+            const { schedule_id, ...data } = arg;
+            Object.assign(h, data);
+            return structuredClone(h);
+          }
+          case "schedule/delete":
+            helpers.splice(
+              helpers.findIndex((x) => x.id === arg.schedule_id),
+              1,
+            );
+            return;
+          case "modern_schedule/configure":
+            if (arg.profile) rooms[arg.climate] = arg.profile;
+            else delete rooms[arg.climate];
+            return;
+          default:
+            throw Error(type);
+        }
+      },
+    };
+  </script>
+</html>
