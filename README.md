@@ -67,3 +67,7 @@ Unter **Räume → Zuordnen** für jedes Thermostat einen Helfer auswählen. Die
 
 - **In Entwicklung** · Einzelkarte mit Lit und TypeScript, Bereiche, Profile, Tageskopien, Zeitplanverwaltung, Prioritätsoptionen, Feiertags- und Urlaubssteuerung sowie native Automationen mit Kategorie und Raum.
 - **1.0.0** · Erste Seitenleistenansicht mit nativen Schedule-Helfern, Komfort, Eco und optionaler Priorität.
+
+## Lizenz
+
+Modern-Schedule steht unter der [MIT-Lizenz](LICENSE) von Letasil. Das [Kalender-Uhr-Symbol](custom_components/modern_schedule/brand/NOTICE.txt) basiert auf Material Design Icons von Pictogrammers und ist separat lizenziert.
