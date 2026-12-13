@@ -1,0 +1,5 @@
+Modern-Schedule integration icon
+Based on calendar-clock from Material Design Icons by Pictogrammers.
+https://pictogrammers.com/library/mdi/icon/calendar-clock/
+Apache License 2.0, see Apache-2.0.txt.
+Changes: orange fill, glass background and PNG rendering.
