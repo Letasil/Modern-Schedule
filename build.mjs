@@ -18,9 +18,9 @@ if (process.argv.includes("--sync")) {
     "README.md",
     fs
       .readFileSync("README.md", "utf8")
-      .replaceAll(/\bv?\d+\.\d+\.\d+\b/g, (v) =>
-        v.startsWith("v") ? "v" + version : v,
-      )
+      .replace(/panel.js\?v=[0-9.]+/g, "panel.js?v=" + version)
+      .replace(/releases\/download\/v[0-9.]+\//g, "releases/download/v" + version + "/")
+      .replace(/Modern-Schedule v[0-9.]+ herunterladen/g, "Modern-Schedule v" + version + " herunterladen")
       .replace(/^# Modern-Schedule .+$/m, "# Modern-Schedule " + version),
   );
 }

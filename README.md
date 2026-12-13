@@ -1,8 +1,8 @@
-# Modern-Schedule 1.0.0
+# Modern-Schedule 1.1.0
 
 Modern-Schedule ist eine Heizungssteuerung von [SmartSphere](https://www.smart-sphere.eu/) für Home Assistant. Eine Lovelace-Karte verbindet die Raumübersicht mit der Wochenplanung. Die Integration führt die Temperaturwechsel auch bei geschlossenem Browser aus.
 
-**Entwicklungsstand** · Die hier gezeigte Einzelkarte wird auf dem Entwicklungszweig getestet. Das veröffentlichte Paket v1.0.0 enthält die frühere Seitenleistenansicht.
+**[Modern-Schedule v1.1.0 herunterladen](https://github.com/Letasil/Modern-Schedule/releases/download/v1.1.0/modern_schedule.zip)**
 
 ![Wochenplan mit Komfort- und Nachtblöcken](docs/week-dark.png)
 
@@ -19,9 +19,9 @@ Die Beispielinstallation zeigt drei Räume. Büro und Besprechung nutzen denselb
 
 ## Installation
 
-1. Für einen Test dieses Zweigs den Ordner **custom_components/modern_schedule/** vollständig in das Verzeichnis **custom_components/** neben deiner configuration.yaml kopieren. Für eine freigegebene Version den Inhalt des passenden Release-Anhangs **modern_schedule.zip** in **custom_components/modern_schedule/** entpacken.
+1. Den Inhalt des Release-Anhangs **modern_schedule.zip** in **custom_components/modern_schedule/** entpacken.
 2. Home Assistant neu starten. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Modern-Schedule** auswählen. Für die Bearbeitung ist ein Administratorkonto erforderlich.
-3. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/modern_schedule_assets/panel.js?v=1.0.0` als JavaScript-Modul hinzufügen. Die Ressourcenverwaltung setzt gegebenenfalls den erweiterten Benutzermodus voraus.
+3. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/modern_schedule_assets/panel.js?v=1.1.0` als JavaScript-Modul hinzufügen. Die Ressourcenverwaltung setzt gegebenenfalls den erweiterten Benutzermodus voraus.
 4. Eine manuelle Karte hinzufügen. Die gleiche Oberfläche ist auch über die Seitenleiste erreichbar.
 
 ```yaml
@@ -31,7 +31,7 @@ mode: dashboard
 
 ## HACS
 
-In HACS unter **Benutzerdefinierte Repositories** die Adresse `https://github.com/Letasil/Modern-Schedule` als **Integration** eintragen. Private Repositories erfordern entsprechenden Zugriff. HACS installiert das veröffentlichte Paket. Nach dem Neustart die Integration einrichten und für Versionen mit Einzelkarte die Dashboard-Ressource hinzufügen.
+In HACS unter **Benutzerdefinierte Repositories** die Adresse `https://github.com/Letasil/Modern-Schedule` als **Integration** eintragen. HACS installiert das veröffentlichte Paket. Nach dem Neustart die Integration einrichten und für Versionen mit Einzelkarte die Dashboard-Ressource hinzufügen.
 
 ## Konfiguration und Beispiele
 
@@ -65,7 +65,7 @@ Unter **Räume → Zuordnen** für jedes Thermostat einen Helfer auswählen. Die
 
 ## Changelog
 
-- **In Entwicklung** · Einzelkarte mit Lit und TypeScript, Bereiche, Profile, Tageskopien, Zeitplanverwaltung, Prioritätsoptionen, Feiertags- und Urlaubssteuerung sowie native Automationen mit Kategorie und Raum.
+- **1.1.0** · Einzelkarte mit Lit und TypeScript, Bereiche, Profile, Tageskopien, Zeitplanverwaltung, Prioritätsoptionen, Feiertags- und Urlaubssteuerung sowie native Automationen mit Kategorie und Raum.
 - **1.0.0** · Erste Seitenleistenansicht mit nativen Schedule-Helfern, Komfort, Eco und optionaler Priorität.
 
 ## Lizenz

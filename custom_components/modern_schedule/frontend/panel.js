@@ -108,7 +108,7 @@ import{a as K}from"./chunk-ZFXLLPVF.js";var L=globalThis,B=L.ShadowRoot&&(L.Shad
       <p class="legend">Ohne Block gilt die Eco-Temperatur des Raums.</p>
     </section>`:d`<p>Bitte einen Zeitplan anlegen.</p>`}render(){if(!this.hass)return p;let t=this.t,e=this.plan,s=this.draft,i=this.ids.filter(r=>e&&this.rooms[r]?.helper===e.id),n=s?{assign:this.room(s.id||""),block:H[_.indexOf(s.day)],days:"Tage kopieren",preset:"Temperaturprofil",priority:"Option anlegen",new:t.new,copy:t.copy,rename:t.rename,remove:t.remove}[s.kind]:"";return d`<link
         rel="stylesheet"
-        href=${new URL("./style.css?v=1.0.0",import.meta.url).href}
+        href=${new URL("./style.css?v=1.1.0",import.meta.url).href}
       />
       <ha-card
         ><main>
