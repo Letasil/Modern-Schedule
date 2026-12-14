@@ -6,11 +6,10 @@ const de = {
   more: "Richtet ein weiteres Gerät ein und behält die bisherige Zuordnung.",
   selector: "Wählt den Helfer, dessen Optionen mit Profilnamen verglichen werden.",
   link: "Markiere passende Profile und speichere anschließend die Zuordnung.",
-  guide: "Öffnet die Anleitung mit YAML-Beispiel und Regeln für Profilnamen.",
   clearLinks: "Entfernt die Häkchen. Die Änderung gilt nach dem Speichern.",
   saveLinks: "Speichert die Profilzuordnung in Home Assistant.",
-  back: "Schließt die Anleitung und erhält deine Eingaben.",
-  help: "Tippe bei eingeschalteter Hilfe auf ein Bedienelement, um seine Erklärung zu lesen.",
+  help: "Öffnet die Hilfe zu dieser Ansicht. Tippe auf ein Bedienelement, um seine Funktion zu lesen.",
+  helpControls: "Wähle ein Bedienelement, um mehr darüber zu erfahren. Wähle Hilfe erneut, um weiterzuarbeiten.",
   plan: "Wähle einen Zeitplan, um seine Zeitblöcke zu sehen und zu bearbeiten.",
   new: "Erstellt einen leeren Zeitplanhelfer für einen neuen Wochenablauf.",
   copy: "Erstellt einen eigenen Helfer mit allen Zeitblöcken des gewählten Plans.",
@@ -32,20 +31,22 @@ const de = {
   minus: "Senkt den Sollwert um 0,5 Grad, bis die Untergrenze erreicht ist.",
   plus: "Erhöht den Sollwert um 0,5 Grad, bis die Obergrenze erreicht ist.",
   slider: "Verschiebe den Regler, um einen Sollwert in halben Grad zu wählen.",
-  priority_entity: "Wählt den Input-Select-Helfer, dessen Option als Heizpriorität verwendet wird.",
+  priority_entity: "Wählt, aus welcher Prioritätenliste die Optionen für dieses Heizgerät stammen.",
   holiday: "Wählt den Sensor, der bei aktivem Feiertag das Wochenprogramm übersteuert.",
   holiday_inverted: "Verwendet Aus als Feiertagssignal. Wähle dies, wenn dein Sensor an Arbeitstagen Ein meldet.",
   vacation: "Wählt den Sensor, der bei aktivem Urlaub Vorrang vor Feiertag und Wochenplan hat.",
   holiday_profile: "Wählt das Temperaturprofil, das an einem aktiven Feiertag verwendet wird.",
   vacation_profile: "Wählt das Temperaturprofil, das bei aktivem Urlaub verwendet wird.",
-  vacation_priority: "Wählt die Prioritätsoption für aktiven Urlaub. Ohne eigene Auswahl gilt die Raumpriorität.",
+  vacation_priority: "Setzt bei aktivem Urlaub eine eigene Priorität. Ohne Auswahl gilt die Priorität des Zeitblocks oder des Raums.",
   category: "Ordnet die erzeugte Automation einer Kategorie in Home Assistant zu.",
   unlink: "Löst die Zuordnung. Der Zeitplan bleibt erhalten und ist erneut zuweisbar.",
   unlinkLegacy: "Löst die einzelnen alten Zuordnungen dieser Gruppe. Die Zeitpläne bleiben erhalten.",
   savedTargets: "Öffnet bereits gespeicherte Zuordnungen zu ausgeblendeten Entitäten, damit du sie bearbeiten oder lösen kannst.",
   from: "Wählt die Startzeit dieses Zeitblocks am angezeigten Wochentag.",
   to: "Wählt die Endzeit. Für einen Block bis Mitternacht verwende 24:00.",
-  profile: "Wählt ein Temperaturprofil oder einen eigenen Sollwert für den Zeitblock.",
+  profile: "Wählt das Temperaturprofil des Zeitblocks. Die Priorität und ein eigener Sollwert werden separat festgelegt.",
+  customTemperature: "Aktiviert einen eigenen Sollwert für diesen Block. Ohne ihn folgt die Temperatur dem gewählten Profil oder dem Raum.",
+  inheritedTemperature: "Zeigt, welche Temperatur das Profil oder die Raumzuordnung für diesen Zeitblock vorgibt.",
   block: "Öffnet den Zeitblock zum Bearbeiten. Ziehen verschiebt den Block oder passt seinen Rand an.",
   addBlock: "Fügt an diesem Wochentag einen Zeitblock mit Start, Ende und Temperatur hinzu.",
   removeBlock: "Entfernt diesen Zeitblock aus dem Plan. Danach gilt in diesem Zeitraum die Eco-Regel.",
@@ -57,8 +58,8 @@ const de = {
   addPreset: "Erstellt ein wiederverwendbares Temperaturprofil für Zeitblöcke, Feiertag oder Urlaub.",
   editPreset: "Bearbeitet den Namen und Sollwert dieses Profils. Änderungen gelten überall, wo es verwendet wird.",
   removePreset: "Entfernt dieses Profil, wenn es in keinem Plan und keiner Ausnahme verwendet wird.",
-  addPriority: "Öffnet die Verwaltung des Input Select, um einen Helfer oder eine Option hinzuzufügen.",
-  eid: "Wählt den Helfer, dem die Option hinzugefügt wird. Ohne Auswahl wird ein neuer erstellt.",
+  addPriority: "Erstellt eine Prioritätenliste oder fügt einer vorhandenen Liste eine neue Option hinzu.",
+  eid: "Wählt die Prioritätenliste, zu der die neue Option gehören soll.",
   name: "Legt den Namen fest, unter dem der Plan, das Profil oder der Helfer angezeigt wird.",
   value: "Legt den Text der neuen Prioritätsoption fest.",
   save: "Übernimmt die Eingaben und speichert sie in Home Assistant.",
@@ -73,13 +74,12 @@ const en: Record<HelpKey, string> = {
   key: "Choose a Home Assistant area.",
   area: "Assign this entity to an area.",
   more: "Add another device without replacing the current one.",
-  selector: "Choose an Input Select to compare its options with profile names.",
+  selector: "Choose a profile helper to compare its options with profile names.",
   link: "Check matching profiles and save the assignment.",
-  guide: "Open the YAML example and naming rules.",
   clearLinks: "Clear the selection. Save to apply.",
   saveLinks: "Save profile assignments in Home Assistant.",
-  back: "Close instructions and keep your input.",
-  help: "With help enabled, tap a control to read its explanation.",
+  help: "Opens help for this view. Select a control to read what it does.",
+  helpControls: "Select a control to learn what it does. Select Help again to resume editing.",
   plan: "Choose a schedule to view or edit its time blocks.",
   new: "Creates an empty schedule helper for a new weekly routine.",
   copy: "Creates a separate helper with all time blocks copied from this schedule.",
@@ -101,20 +101,22 @@ const en: Record<HelpKey, string> = {
   minus: "Lowers the setpoint by 0.5 degrees down to the lower limit.",
   plus: "Raises the setpoint by 0.5 degrees up to the upper limit.",
   slider: "Move the slider to set a temperature in half-degree steps.",
-  priority_entity: "Chooses which Input Select helper supplies the heating priority options.",
+  priority_entity: "Chooses the priority list used by this heating target.",
   holiday: "Chooses the sensor that overrides the weekly schedule on a holiday.",
   holiday_inverted: "Treats Off as a holiday. Enable this if your workday sensor reports On for workdays.",
   vacation: "Chooses the sensor that overrides holidays and the weekly schedule during vacation.",
   holiday_profile: "Chooses the temperature profile used on an active holiday.",
   vacation_profile: "Chooses the temperature profile used during an active vacation.",
-  vacation_priority: "Chooses a priority for an active vacation. Leave it empty to use the room default.",
+  vacation_priority: "Overrides the priority during vacation. Without a selection, the time block or room priority applies.",
   category: "Groups the generated automation into a category in Home Assistant.",
   unlink: "Removes the assignment and keeps its schedule available for reuse.",
   unlinkLegacy: "Removes this group's previous individual assignments and keeps their schedules.",
   savedTargets: "Opens saved assignments for hidden entities so you can edit or unlink them.",
   from: "Chooses when this time block begins on the displayed day.",
   to: "Chooses when the time block ends. Use 24:00 for midnight.",
-  profile: "Chooses a temperature profile or a custom setpoint for this time block.",
+  profile: "Chooses the temperature profile for this time block. The priority and custom setpoint are set separately.",
+  customTemperature: "Enables a custom setpoint for this block. Otherwise the setpoint follows the selected profile or room.",
+  inheritedTemperature: "Shows the temperature set by the selected profile or room assignment.",
   block: "Opens this time block to edit it. Drag the block or its edges to change the time.",
   addBlock: "Adds a time block with a start, an end, and a temperature on this day.",
   removeBlock: "Removes this time block. The Eco rule then applies during this period.",
@@ -126,8 +128,8 @@ const en: Record<HelpKey, string> = {
   addPreset: "Creates a reusable temperature profile for time blocks, holidays, or vacation.",
   editPreset: "Changes the profile name and setpoint wherever the profile is used.",
   removePreset: "Removes this profile when it is unused by plans or exceptions.",
-  addPriority: "Opens Input Select setup to add a helper or a new option.",
-  eid: "Chooses the helper to update. Leave it empty to create a new helper.",
+  addPriority: "Creates a priority list or adds an option to an existing one.",
+  eid: "Chooses which priority list receives the new option.",
   name: "Sets the name shown for this schedule, profile, or helper.",
   value: "Sets the text for the new priority option.",
   save: "Applies the current changes and saves them in Home Assistant.",
@@ -136,6 +138,52 @@ const en: Record<HelpKey, string> = {
   openingPlan: "Chooses the schedule selected when the card opens.",
 };
 export const helpText = (language: string, key: HelpKey) => (language.startsWith("en") ? en : de)[key];
+
+export const priorityExample = `input_select:
+  heizprofil:
+    name: Heizprofil
+    options:
+      - Standard
+      - Homeoffice
+      - Urlaub
+      - Gäste`;
+
+export const priorityHelp = {
+  de: [
+    "Jeder Eintrag in der Liste steht als eigene Priorität zur Verfügung.",
+    "Die Schreibweise muss exakt übereinstimmen, einschließlich Groß- und Kleinschreibung.",
+    "Vermeide doppelte Werte und möglichst auch Sonderzeichen.",
+    "Lade die Konfiguration in Home Assistant nach Änderungen an der YAML-Datei neu.",
+  ],
+  en: [
+    "Each entry in the list is available as a separate priority.",
+    "Options must match exactly, including capitalization.",
+    "Avoid duplicates and special characters where possible.",
+    "Reload the Home Assistant configuration after changing the YAML file.",
+  ],
+};
+
+export const profileExample = `input_select:
+  heizprofil:
+    name: Heizprofil
+    options:
+      - Komfort
+      - Eco
+      - Nacht
+      - Urlaub`;
+
+export const profileHelp = {
+  de: [
+    "Wähle einen Profilhelfer, markiere die passenden Temperaturprofile und speichere die Zuordnung. Zum Lösen entferne die Häkchen und speichere erneut.",
+    "Ein aktives Temperaturprofil setzt die gleichnamige Option des Profilhelfers. Für die Raumpriorität wählst du eine eigene Liste.",
+    "Die Optionen müssen exakt den Profilnamen entsprechen. Lade die Home-Assistant-Konfiguration nach Änderungen an der YAML-Datei neu.",
+  ],
+  en: [
+    "Choose a profile helper, select the matching temperature profiles, and save. Clear the checkboxes and save again to unlink them.",
+    "An active temperature profile sets the matching option in its profile helper. Use a separate list for room priority.",
+    "Options must match the profile names exactly. Reload the Home Assistant configuration after changing the YAML file.",
+  ],
+};
 
 export class Help {
   enabled = false;
@@ -162,7 +210,7 @@ export class Help {
         if (!(to instanceof Node) || !control(event)?.contains(to)) this.hide();
       });
     const describe = (event: Event) => {
-      if (!this.enabled || control(event)?.matches("[data-help-toggle]") || !control(event)) return;
+      if (!this.enabled || control(event)?.matches("[data-help-toggle], [data-help-close]") || !control(event)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       show(event);

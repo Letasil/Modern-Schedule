@@ -21,23 +21,22 @@ export async function testProfiles(page, click, shot, theme, w) {
     (await check("night").isChecked()) && (await check("comfort").isChecked()),
   );
   if (w === 1440) await shot("profiles-" + theme);
-  await click("Anleitung");
-  assert.match(await dialog.innerText(), /heizprofil:/);
-  await click("Schließen");
-  await click("Input Select +");
+  await click("Hilfe", page.locator("modern-schedule header"));
+  assert.match(await page.locator("#card-help pre").innerText(), /heizprofil:[\s\S]+Komfort[\s\S]+Eco[\s\S]+Nacht[\s\S]+Urlaub/);
+  await click("Hilfe", page.locator("modern-schedule header"));
+  await click("Priorität anlegen");
   await dialog.locator("input").last().fill("Eco");
-  await click("Wie muss mein Input_Select aussehen?");
+  await click("Hilfe", dialog);
   for (const s of [
     "input_select:",
-    "Komfort",
-    "Eco",
-    "Nacht",
+    "Standard",
+    "Homeoffice",
     "Urlaub",
+    "Gäste",
     "Sonderzeichen",
-    "Leerzeichen",
-    "Kleinschreibung",
-    "doppelten",
-    "Neuladen",
+    "Groß- und Kleinschreibung",
+    "doppelte",
+    "neu",
   ])
     assert((await dialog.innerText()).includes(s));
   if (w === 1440) await shot("help-" + theme);
@@ -50,10 +49,10 @@ export async function testProfiles(page, click, shot, theme, w) {
           .shadowRoot.querySelector("dialog").scrollWidth <= innerWidth,
     ),
   );
-  await click("Zurück zur Option");
+  await click("Hilfe", dialog);
   assert.equal(await dialog.locator("input").last().inputValue(), "Eco");
   await click("Speichern");
-  assert.match(await dialog.innerText(), /bereits vorhanden/);
+  assert.match(await dialog.innerText(), /bereits.*vorhanden/);
   await click(/Schließt den Dialog/);
   await choose("wohnprofil");
   assert(await check("night").isDisabled());

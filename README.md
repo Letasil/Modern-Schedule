@@ -13,14 +13,14 @@ Modern-Schedule ist eine Heizungssteuerung von [SmartSphere](https://www.smart-s
 | ![Räume im dunklen Design](docs/rooms-dark.png) | ![Zeitblock im dunklen Design](docs/editor-dark.png) |
 | ![Räume im hellen Design](docs/rooms-light.png) | ![Zeitblock im hellen Design](docs/editor-light.png) |
 
-| Vorhandene Helfer und Profilprüfung | Assistent für Input Select |
+| Vorhandene Helfer und Profilprüfung | Hilfe für Prioritäten |
 | --- | --- |
 | ![Profile im dunklen Design](docs/profiles-dark.png) | ![Hilfe im dunklen Design](docs/help-dark.png) |
 | ![Profile im hellen Design](docs/profiles-light.png) | ![Hilfe im hellen Design](docs/help-light.png) |
 
 ![Wochenplan im hellen Design](docs/week-light.png)
 
-Die Beispielinstallation zeigt zuerst die Heizgruppen für Büro und Flur. Danach folgt das einzelne Empfangsthermostat. Im Zeitblock lassen sich individuelle Sollwerte mit einer Nachkommastelle eingeben.
+Die Beispielinstallation zeigt zuerst die Heizgruppen für Büro und Flur. Danach folgt das einzelne Empfangsthermostat. Der Zeitblock-Editor zeigt das Profil **Komfort**, den Sollwert **21,5 °C** und die Priorität **Standard** als getrennte Einstellungen.
 
 ## Installation
 
@@ -58,17 +58,17 @@ Die [Prüfmatrix](docs/testing.md) beschreibt die automatisierten Tests und ihre
 
 **Beispiel für einen gemeinsamen Plan** · Büro und Besprechung demselben Helfer zuweisen. Montag 04:00 bis 08:00 als Komfort eintragen. Beide Thermostate verwenden ihre jeweilige Komforttemperatur. Ein eigenes Profil mit 20 °C gilt für beide. Außerhalb der Blöcke gilt der Eco-Wert des jeweiligen Thermostats.
 
-**Woche** · Auf freier Fläche ziehen, einen Block verschieben oder die Ränder ziehen. Mit **+** einen Block ohne Ziehen anlegen. Im Dialog Anfang, Ende, Profil und gegebenenfalls die Priorität festlegen. Das Raster umfasst 15 Minuten. Der Editor übernimmt vorhandene abweichende Zeiten. Für Zeiträume über Mitternacht zwei Blöcke bis 24:00 und ab 00:00 verwenden. **Tage kopieren** ersetzt die ausgewählten Zieltage.
+**Woche** · Auf freier Fläche ziehen, einen Block verschieben oder die Ränder ziehen. Mit **+** einen Block ohne Ziehen anlegen. Im Dialog Anfang und Ende wählen. **Temperaturprofil**, **Temperatur** und **Priorität** sind getrennte Einstellungen. Mit **Temperatur überschreiben** gilt für diesen Block der eingetragene Sollwert. Ohne Überschreibung übernimmt der Block die Temperatur des Profils oder die Komforttemperatur des Raums. Für Zeiträume über Mitternacht zwei Blöcke bis 24:00 und ab 00:00 verwenden. Das Raster umfasst 15 Minuten, und der Editor übernimmt vorhandene abweichende Zeiten. **Tage kopieren** ersetzt die ausgewählten Zieltage.
 
 **Profile** · Komfort, Eco, Nacht, Abwesend und Frostschutz stehen als bearbeitbare Profile bereit. Eigene Profile lassen sich anlegen, bearbeiten und nach dem Entfernen aller Verwendungen löschen. Die Raumwerte für Komfort und Eco bleiben individuell konfigurierbar.
 
 **Temperaturen** · Sollwerte lassen sich mit einer Nachkommastelle eingeben. Regler und Plus/Minus verändern den Sollwert in Schritten von 0,5 Grad. Die Anzeige verwendet das Dezimaltrennzeichen deiner Home-Assistant-Sprache. Gespeichert wird ein Zahlenwert. Bereits gespeicherte Werte mit höherer Genauigkeit werden beim Upgrade übernommen.
 
-**Bedienhilfe** · Zeige mit der Maus auf ein Bedienelement oder fokussiere es per Tastatur, um seine Erklärung zu lesen. Auf einem Touchscreen zuerst **Hilfe** einschalten und dann auf das Bedienelement tippen. Erneutes Tippen auf **Hilfe** führt zur normalen Bedienung zurück.
+**Bedienhilfe** · Zeige mit der Maus auf ein Bedienelement oder fokussiere es per Tastatur, um seine Erklärung zu lesen. **Hilfe** zeigt Informationen zur aktuellen Ansicht oder zum Dialog. Bei geöffneter Hilfe kannst du auch auf dem Touchscreen auf ein Bedienelement tippen, um seine Erklärung zu lesen. Tippe erneut auf **Hilfe**, um weiterzuarbeiten.
 
-### Vorhandenen Input Select verwenden
+### Temperaturprofile mit einem Helfer verknüpfen
 
-1. **Profile → Input Select** öffnen. Das Auswahlfeld listet die Helfer aus Home Assistant mit Name und Entitäts-ID auf, einschließlich YAML-Helfern.
+1. **Profile → Profilhelfer** öffnen. Das Auswahlfeld listet vorhandene Helfer aus Home Assistant auf, einschließlich YAML-Helfern.
 2. Einen Helfer wählen, zum Beispiel `input_select.heizprofil`. Ein oder mehrere passende Profile markieren und **Zuordnung speichern** drücken. Die Integration speichert die Zuordnungen in Home Assistant.
 3. Um zu wechseln, dasselbe Profil unter einem anderen Helfer markieren und speichern. Jedes Profil hat höchstens einen Helfer. Zum Lösen das Häkchen entfernen oder **Auswahl aufheben** wählen und speichern. Der Helfer bleibt erhalten.
 
@@ -87,17 +87,17 @@ input_select:
       - Urlaub
 ```
 
-Die Schreibweise muss exakt stimmen. Doppelte Einträge und Sonderzeichen vermeiden. Leerzeichen sind erlaubt. Fehlt im Beispiel das Profil „Urlaub“, unter **Profil anlegen** ergänzen. Fehlende Optionen werden angezeigt und lassen sich erst nach der Korrektur zuweisen. Für YAML-Änderungen Home Assistant neu laden. **Anleitung** erklärt die Zuordnung. **Input Select + → Wie muss mein Input_Select aussehen?** öffnet die Anleitung auch während der Eingabe.
+Die Schreibweise muss exakt stimmen. Doppelte Einträge und Sonderzeichen vermeiden. Leerzeichen sind erlaubt. Fehlt im Beispiel das Profil „Urlaub“, unter **Profil anlegen** ergänzen. Fehlende Optionen werden angezeigt und lassen sich erst nach der Korrektur zuweisen. Für YAML-Änderungen die Home-Assistant-Konfiguration neu laden. **Profile → Hilfe** erklärt die Zuordnung. Für die Raumpriorität wählst du eine eigene Liste.
 
-**Prioritäten** · Über **Profile → Input Select +** einen Helfer anlegen oder eine Option ergänzen. Unter **Zuordnen** einen separaten input_select wählen. Ein Profilhelfer kann nicht zugleich Prioritätshelfer sein. Die Übersicht setzt die Raumpriorität. Ein Block kann die Raumpriorität übernehmen oder eine eigene Option wählen. Bei mehreren Geräten stehen die gemeinsamen Optionen zur Verfügung.
+**Prioritäten** · Über **Profile → Priorität anlegen** eine Liste erstellen oder eine vorhandene Liste um eine Option erweitern. Unter **Zuordnen → Prioritätenliste** die passende Liste und anschließend die Raumpriorität wählen. Ein Zeitblock kann die Raumpriorität übernehmen oder eine eigene Option festlegen. Bei mehreren zugeordneten Listen stehen im Block die gemeinsamen Optionen zur Verfügung. Ein YAML-Beispiel steht im Dialog **Priorität anlegen** unter **Hilfe**.
 
-**Feiertag und Urlaub** · Ein binary_sensor kann ein Feiertagsprofil setzen. Standardmäßig gilt `on` als Feiertag. Für einen Arbeitstag-Sensor unter **Zuordnen → Feiertag** den Sensor wählen und **Feiertagssignal umkehren** aktivieren. Dann löst `off` das Feiertagsprofil aus, also auch an arbeitsfreien Wochenendtagen, wenn der Sensor sie so meldet. Für Urlaub sind input_boolean und binary_sensor verfügbar. Urlaub hat Vorrang vor Feiertag und Wochenplan. Ein fehlender oder nicht verfügbarer Sensor aktiviert keine Ausnahme.
+**Feiertag und Urlaub** · Ein binary_sensor kann ein Feiertagsprofil setzen. Standardmäßig gilt `on` als Feiertag. Für einen Arbeitstag-Sensor unter **Zuordnen → Feiertag** den Sensor wählen und **Feiertagssignal umkehren** aktivieren. Dann löst `off` das Feiertagsprofil aus, also auch an arbeitsfreien Wochenendtagen, wenn der Sensor sie so meldet. Für Urlaub sind input_boolean und binary_sensor verfügbar. Urlaub hat Vorrang vor Feiertag und Wochenplan. Die gewählte Blockpriorität gilt auch bei einem Ausnahmeprofil, solange unter **Urlaub · Priorität** keine eigene Option gesetzt ist. Ein fehlender oder nicht verfügbarer Sensor aktiviert keine Ausnahme.
 
 **Automationen** · Beim Zuordnen wird pro Hauptthermostat oder Heizgruppe eine Automation mit stabiler ID angelegt oder aktualisiert. Der Bereich kommt aus Home Assistant. Für die Kategorie einen vorhandenen Namen auswählen oder einen neuen eingeben. Die Installation benötigt die native Bearbeitung von Automationen mit eingebundener automations.yaml. Bei einem Konflikt mit einer fremden Automation wird der Vorgang abgebrochen.
 
 ## FAQ
 
-**Warum fehlt die Priorität?** Ohne zugeordneten input_select mit verfügbaren Optionen blendet die Karte das Feld aus.
+**Warum kann ich nur „Wie im Raum“ wählen?** Lege unter **Profile → Priorität anlegen** Optionen an. Wenn mehrere Listen dem Zeitplan zugeordnet sind, muss die gewünschte Option in allen vorkommen.
 
 **Was bleibt beim Lösen einer Zuordnung erhalten?** Der native Zeitplan bleibt für andere Geräte verfügbar.
 
@@ -109,7 +109,7 @@ Die Schreibweise muss exakt stimmen. Doppelte Einträge und Sonderzeichen vermei
 
 ## Changelog
 
-**1.4.0** ergänzt die Helferzuordnung, den Input-Select-Assistenten und die Thermostatwahl je Raum. Die Versionsübersicht steht im [Changelog](CHANGELOG.md).
+Die Versionsübersicht steht im [Changelog](CHANGELOG.md).
 
 ## Lizenz
 

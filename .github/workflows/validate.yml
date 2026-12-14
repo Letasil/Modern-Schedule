@@ -25,10 +25,12 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: git diff --exit-code -- custom_components
-      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Ensure Chrome and Edge Stable are installed
+        run: |
+          command -v google-chrome || npx playwright install chrome
+          command -v microsoft-edge || npx playwright install msedge
       - run: node tests/browser.mjs
-        env:
-          CHROME_BIN: playwright
       - name: Validate native helpers, groups and temperature control in Home Assistant
         run: |
           docker run --rm -v "$PWD:/repo:ro" --entrypoint python ghcr.io/home-assistant/home-assistant:2025.1.0 /repo/tests/test_core.py

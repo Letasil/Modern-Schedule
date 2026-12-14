@@ -10,10 +10,10 @@ Home Assistant Core 2026.12.2 und 2026.12.0b7 mit simulierten Thermostaten und n
 | --- | --- |
 | Home Assistant Core 2025.1.0 | Native Entitäts- und Geräteregistry. Ein einzelnes Wandthermostat, zwei Geräte verschiedener Hersteller, registrierte Testgeräte von Homematic IP, Shelly, Danfoss, Eurotronic und Aqara. Zwei parallele Gruppen mit zwei und fünf Geräten, Mitglied mit Registry-Alias, Homematic IP Cloud-Gruppe, überlappende und ungültige Gruppen sowie Registry-Änderungen während der Laufzeit. |
 | RoomMind 2.2.0 mit Home Assistant Core 2026.12.0 | Die veröffentlichte Integration erzeugt die Raum- und Override-Entitäten für Wohnzimmer und Badezimmer. Der Test aktiviert auch die Overrides. Die registrierten Wandthermostat- und TRV-Testgeräte erscheinen einzeln oder über eine echte Home-Assistant-Gruppe, die der Test für das Wohnzimmer anlegt. |
-| Bestandsdaten | Zeitplan-Helfer, Dezimalwerte, Prioritäten, Urlaubsprofil, Feiertag und invertierter Arbeitstag, Automationskategorie, Bereich, Speichern, Löschen, Neustart und Neuladen. Eine gespeicherte Zuordnung für ein zuvor sichtbares virtuelles Thermostat bleibt aktiv und lässt sich weiterhin verwalten. |
-| Kartenoberfläche | Chromium auf Desktop, emulierter Android-Smartphone- und Tablet-Ansicht und WebKit mit emulierter iPhone- und iPad-Ansicht. Heizgruppen zuerst, verborgene Zuordnungen bearbeiten, Touch- und Tastaturbedienung, Wocheneditor, Speichern, Kopieren, Profile, visuelle Lovelace-Einstellungen, ältere Kartenkonfiguration, Übersetzungen und helle/dunkle Ansicht. Im echten Lovelace-Editor geprüft wurden Live-Vorschau, Speichern und Neuladen einer aufgerüsteten Karte. |
+| Bestandsdaten | Zeitplan-Helfer, Dezimalwerte, Prioritäten, Urlaubsprofil, Feiertag und invertierter Arbeitstag, Automationskategorie, Bereich, Speichern, Löschen, Neustart und Neuladen. Tests prüfen getrennte Werte für Temperaturprofil, Sollwert und Priorität sowie die Priorität bei einem Feiertagsprofil. Eine gespeicherte Zuordnung für ein zuvor sichtbares virtuelles Thermostat bleibt aktiv und lässt sich weiterhin verwalten. |
+| Kartenoberfläche | Google Chrome, Microsoft Edge und Firefox auf dem Desktop, emulierte Android-Smartphone- und Tablet-Ansicht sowie WebKit mit emulierter iPhone- und iPad-Ansicht. Die Tests laufen über lokales HTTP und prüfen mehrere Profile, Bearbeiten und Löschen, getrennte Blockeinstellungen, kontextbezogene Hilfe, Tooltips, Touch- und Tastaturbedienung, Wocheneditor, visuelle Lovelace-Einstellungen und helle/dunkle Ansicht. Im echten Lovelace-Editor geprüft wurden Live-Vorschau, Speichern und Neuladen einer aufgerüsteten Karte. |
 | HACS und Ressourcen | Offizielle HACS-Validierung, Paketbau und Installationsprüfung über den HACS-Installer. Beim Upgrade werden die gespeicherten Zuordnungen und der native Wochenplan erneut geprüft. |
-| README-Bilder | Helle und dunkle Raumübersicht in Chromium neu aufgenommen. Alle sechs Bilder visuell geprüft. Das Vorschaubild des Wochenplans misst 1.120 × 815 Pixel und ist 186.462 Byte groß. Das Integrationssymbol misst 256 × 256 Pixel. |
+| README-Bilder | Heller und dunkler Zeitblock-Editor mit drei getrennten Einstellungen. Beide Editorbilder messen 1.160 × 900 Pixel. Das Vorschaubild des Wochenplans misst 1.120 × 815 Pixel und ist 186.462 Byte groß. Das Integrationssymbol misst 256 × 256 Pixel. |
 
 Die Tests verwenden simulierte Thermostate mit echten Home-Assistant-Registry-Einträgen. Die Gruppenlogik läuft in Home Assistant, und die mobilen Bedienungstests laufen mit emulierten Geräteprofilen.
 
@@ -22,10 +22,12 @@ Lokal nach `npm ci` ausführen.
 ```bash
 npm run build
 npm test
-npx playwright install chromium webkit
-CHROME_BIN=playwright node tests/browser.mjs
+npx playwright install firefox webkit
+node tests/browser.mjs
 docker run --rm -v "$PWD:/repo:ro" --entrypoint python ghcr.io/home-assistant/home-assistant:2025.1.0 /repo/tests/test_core.py
 ```
+
+Die Browserprüfung verwendet standardmäßig `/usr/bin/google-chrome` und `/usr/bin/microsoft-edge`. Mit `CHROME_BIN` und `EDGE_BIN` lassen sich andere Pfade angeben.
 
 Für den RoomMind-Test das veröffentlichte Tag `v2.2.0` auschecken und dessen Integrationsverzeichnis einbinden.
 

@@ -160,7 +160,7 @@ class Controller:
             sensor = profile.get(key)
             signal = "off" if key == "holiday" and profile.get("holiday_inverted") else "on"
             if sensor and self.hass.states.is_state(sensor, signal):
-                attrs = {"ms_profile": profile.get(key + "_profile")}
+                attrs = {"ms_profile": profile.get(key + "_profile"), "ms_priority": attrs.get("ms_priority")}
                 if key == "vacation" and profile.get("vacation_priority"):
                     attrs["ms_priority"] = profile["vacation_priority"]
                 break
@@ -200,13 +200,14 @@ class Controller:
                 return
             active, attrs, preset = current
             controls = self.controls_for(climate)
-            if preset:
-                attrs["ms_temperature"] = preset["temperature"]
+            default_temperature = preset["temperature"] if preset else profile["comfort"] if active else profile["eco"]
+            setpoint = attrs.get("ms_temperature", default_temperature)
+            option = attrs.get("ms_priority")
             for entity_id in controls:
                 state = self.hass.states.get(entity_id)
                 if state and state.state not in MISSING and state.attributes.get("supported_features", 0) & 1:
                     try:
-                        value = bounded(attrs.get("ms_temperature", profile["comfort"] if active else profile["eco"]), state.attributes, "min_temp", "max_temp")
+                        value = bounded(setpoint, state.attributes, "min_temp", "max_temp")
                         if state.attributes.get("temperature") != value:
                             await self.hass.services.async_call("climate", "set_temperature", {"entity_id":entity_id, "temperature":value}, blocking=True)
                     except (HomeAssistantError, ValueError, TypeError, KeyError) as exc:
@@ -215,7 +216,6 @@ class Controller:
             target = self.hass.states.get(eid) if eid else None
             if target and target.state not in MISSING:
                 try:
-                    option = attrs.get("ms_priority")
                     if option not in target.attributes.get("options", []):
                         option = profile["priority"]
                     value = priority_value(target, option)
@@ -333,7 +333,7 @@ async def settings(hass, connection, msg):
                     if old.get("selector") != eid or old.get("name") != item["name"]:
                         state = hass.states.get(eid)
                         if not state or state.state in MISSING or item["name"] not in state.attributes.get("options", []):
-                            connection.send_error(msg["id"], "invalid", "Input Select fehlt oder Option stimmt nicht mit dem Profilnamen überein.")
+                            connection.send_error(msg["id"], "invalid", "Der Profilhelfer fehlt oder die Option stimmt nicht mit dem Profilnamen überein.")
                             return
             for profile in ctl.profiles.values():
                 for field in ("vacation_profile", "holiday_profile"):
