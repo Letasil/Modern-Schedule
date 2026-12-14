@@ -112,8 +112,24 @@ async def run(folder):
                     ("input_boolean.urlaub","off",19,"Normal"),("binary_sensor.feiertag","off",24,"Normal")]:
                     hass.states.async_set(sensor,value)
                     await hass.async_block_till_done();state(temp,priority)
+                inverted={**extended,"holiday":"binary_sensor.arbeitstag","holiday_inverted":True}
+                hass.states.async_set("binary_sensor.arbeitstag","on")
+                await ws("modern_schedule/configure",climate=eid,profile=inverted,previous=extended)
+                state(24,"Normal")
+                for sensor,value,temp,priority in [
+                    ("binary_sensor.arbeitstag","off",19,"Normal"),
+                    ("input_boolean.urlaub","on",16,"Hoch"),
+                    ("input_boolean.urlaub","off",19,"Normal"),
+                    ("binary_sensor.arbeitstag","unavailable",24,"Normal"),
+                    ("binary_sensor.arbeitstag","unknown",24,"Normal"),
+                    ("binary_sensor.arbeitstag","on",24,"Normal")]:
+                    hass.states.async_set(sensor,value)
+                    await hass.async_block_till_done();state(temp,priority)
+                assert (await ws("modern_schedule/profiles"))[eid]["holiday_inverted"] is True
+                await ws("modern_schedule/configure",False,climate=eid,
+                         profile={**inverted,"holiday_inverted":"false"},previous=inverted)
                 await ws("modern_schedule/configure",climate=second,profile=None,previous=other)
-                await ws("modern_schedule/configure",climate=eid,profile=p,previous=extended)
+                await ws("modern_schedule/configure",climate=eid,profile=p,previous=inverted)
                 assert await hass.config_entries.async_reload(entry.entry_id)
                 assert (await ws("modern_schedule/profiles"))[eid]==p
                 await ws("schedule/update",name="Heizung Büro",schedule_id=helper,**{day:[]})

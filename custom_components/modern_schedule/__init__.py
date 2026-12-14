@@ -107,7 +107,8 @@ class Controller:
             attrs = dict(attrs)
             for key in ("vacation", "holiday"):
                 sensor = profile.get(key)
-                if sensor and self.hass.states.is_state(sensor, "on"):
+                signal = "off" if key == "holiday" and profile.get("holiday_inverted") else "on"
+                if sensor and self.hass.states.is_state(sensor, signal):
                     attrs = {"ms_profile": profile.get(key + "_profile")}
                     if key == "vacation" and profile.get("vacation_priority"):
                         attrs["ms_priority"] = profile["vacation_priority"]
@@ -155,6 +156,7 @@ def profiles(hass, connection, msg):
         vol.Required("eco"): vol.Coerce(float), vol.Optional("priority_entity"): cv.entity_id,
         vol.Optional("priority"): vol.Any(str, int, float),
         vol.Optional("holiday"): cv.entity_id,
+        vol.Optional("holiday_inverted"): bool,
         vol.Optional("holiday_profile"): str,
         vol.Optional("vacation"): cv.entity_id,
         vol.Optional("vacation_profile"): str,

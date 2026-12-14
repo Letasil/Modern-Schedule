@@ -31,6 +31,7 @@ const labels = {
     inherit: "Wie im Raum",
     vacation: "Urlaub",
     holiday: "Feiertag",
+    holidayInverted: "Feiertagssignal umkehren",
     next: "Nächster Wechsel",
     none: "Keine",
     missing: "Nicht verfügbar",
@@ -58,6 +59,7 @@ const labels = {
     inherit: "Room default",
     vacation: "Vacation",
     holiday: "Holiday",
+    holidayInverted: "Invert holiday signal",
     next: "Next change",
     none: "None",
     missing: "Unavailable",
@@ -377,7 +379,7 @@ class Schedule extends LitElement {
     if (!p) return this.legacy(id).length ? this.t.legacy : this.t.unassigned;
     if (!s || !["on", "off"].includes(s.state)) return this.t.missing;
     for (const key of ["vacation", "holiday"])
-      if (this.hass.states[p[key]]?.state === "on")
+      if (this.hass.states[p[key]]?.state === (key === "holiday" && p.holiday_inverted ? "off" : "on"))
         return this.presets[p[key + "_profile"]]?.name || this.t.missing;
     return s.state === "off"
       ? "Eco"
@@ -633,6 +635,7 @@ class Schedule extends LitElement {
         }
       if (p.vacation && p.priority_entity && d.vacation_priority)
         p.vacation_priority = d.vacation_priority;
+      if (p.holiday && d.holiday_inverted) p.holiday_inverted = true;
       await this.configure(d.id, p);
       this.active = p.helper;
       return;
@@ -724,6 +727,11 @@ class Schedule extends LitElement {
             );
             return list.length
               ? html`${this.select(k, k === "holiday" ? t.holiday : t.vacation, list, t.none)}
+                ${k === "holiday" && d.holiday ? html`<label class="check">
+                  <input type="checkbox" .checked=${d.holiday_inverted === true}
+                    data-help=${this.tip("holiday_inverted")} aria-description=${this.tip("holiday_inverted")}
+                    @change=${(event: Event) => d.holiday_inverted = (event.target as HTMLInputElement).checked} />
+                  ${t.holidayInverted}</label>` : nothing}
                 ${d[k] ? this.select(k + "_profile", "Profil", presets, "Profil auswählen") : nothing}`
               : nothing;
           })}

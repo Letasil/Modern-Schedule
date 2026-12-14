@@ -79,11 +79,17 @@ async function check(browser, profile) {
     await click(dialog.getByRole("button", { name: /Erhöht den Sollwert/ }).first());
     assert.equal(await comfort.inputValue(), "22,5");
     await eco.fill("18,5");
+    await dialog.getByLabel("Feiertag", { exact: true }).selectOption("binary_sensor.arbeitstag");
+    await click(dialog.getByRole("checkbox", { name: "Feiertagssignal umkehren", exact: true }));
+    await dialog.getByLabel("Profil", { exact: true }).selectOption("night");
     await submit();
     const saved = await read(() => fixture.rooms["climate.heizgruppe_buero"]);
     assert.equal(saved.helper, "buero");
     assert.equal(saved.comfort, 22.5);
     assert.equal(saved.eco, 18.5);
+    assert.equal(saved.holiday_inverted, true);
+    assert.equal(saved.holiday, "binary_sensor.arbeitstag");
+    assert.match(await group.innerText(), /Nacht/);
     assert.ok(await read(() => fixture.rooms["climate.buero"]));
     assert.ok(await read(() => Object.keys(fixture.automations).some((key) => key.endsWith("/modern_schedule_heizgruppe_buero"))));
 

@@ -55,7 +55,7 @@ Beim Upgrade bleiben Einzelzuordnungen untergeordneter Geräte erhalten. Sie gel
 
 **Prioritäten** · Über **Profile → Input Select +** einen Helfer anlegen oder eine Option ergänzen. Unter **Zuordnen** den passenden input_select wählen. Die Übersicht setzt die Raumpriorität. Ein Block kann die Raumpriorität übernehmen oder eine eigene Option wählen. Bei mehreren Geräten stehen die gemeinsamen Optionen zur Verfügung.
 
-**Feiertag und Urlaub** · Ein aktiver binary_sensor kann ein Feiertagsprofil setzen. Für Urlaub sind input_boolean und binary_sensor verfügbar. Urlaub hat Vorrang vor Feiertag und Wochenplan. Ein fehlender oder nicht verfügbarer Sensor aktiviert keine Ausnahme.
+**Feiertag und Urlaub** · Ein binary_sensor kann ein Feiertagsprofil setzen. Standardmäßig gilt `on` als Feiertag. Für einen Arbeitstag-Sensor unter **Zuordnen → Feiertag** den Sensor wählen und **Feiertagssignal umkehren** aktivieren. Dann löst `off` das Feiertagsprofil aus, also auch an arbeitsfreien Wochenendtagen, wenn der Sensor sie so meldet. Für Urlaub sind input_boolean und binary_sensor verfügbar. Urlaub hat Vorrang vor Feiertag und Wochenplan. Ein fehlender oder nicht verfügbarer Sensor aktiviert keine Ausnahme.
 
 **Automationen** · Beim Zuordnen wird pro Hauptthermostat oder Heizgruppe eine Automation mit stabiler ID angelegt oder aktualisiert. Der Bereich kommt aus Home Assistant. Für die Kategorie einen vorhandenen Namen auswählen oder einen neuen eingeben. Die Installation benötigt die native Bearbeitung von Automationen mit eingebundener automations.yaml. Bei einem Konflikt mit einer fremden Automation wird der Vorgang abgebrochen.
 
