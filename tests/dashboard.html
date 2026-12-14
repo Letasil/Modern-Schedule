@@ -131,6 +131,32 @@
       state: "off",
       attributes: { friendly_name: "Urlaub" },
     };
+    const targets = Object.fromEntries(Object.keys(rooms).map((id) => [
+      id, { members: [], controls: [id], group: false },
+    ]));
+    if (new URL(location.href).searchParams.has("groups")) {
+      const addGroup = (id, name, members, controls, group, area) => {
+        states[id] = {
+          ...states[members[0]],
+          attributes: { ...states[members[0]].attributes, friendly_name: name, entity_id: members },
+        };
+        entities[id] = { area_id: area };
+        targets[id] = { members, controls, group };
+        for (const member of members) delete targets[member];
+      };
+      addGroup("climate.heizgruppe_buero", "Heizgruppe Büro",
+        ["climate.buero", "climate.meeting"], ["climate.heizgruppe_buero"], true, "buero");
+      states["climate.flur_a"] = structuredClone(states["climate.empfang"]);
+      states["climate.flur_b"] = structuredClone(states["climate.empfang"]);
+      addGroup("group.flur", "Flur", ["climate.flur_a", "climate.flur_b"],
+        ["climate.flur_a", "climate.flur_b"], true, "flur");
+      states["climate.empfang_regler"] = structuredClone(states["climate.empfang"]);
+      addGroup("climate.empfang_haupt", "Empfang Haupt", ["climate.empfang_regler"],
+        ["climate.empfang_haupt"], false, "empfang");
+      delete targets["climate.empfang"];
+    }
+    let helperSequence = 0;
+    window.fixture = { helpers, rooms, presets, states, targets, automations, card };
     card.hass = {
       states,
       areas,
@@ -166,6 +192,19 @@
             }));
           case "config/entity_registry/update":
             return arg;
+          case "config/entity_registry/get":
+            return { unique_id: arg.entity_id.split(".")[1] };
+          case "input_select/list":
+            return Object.entries(states).filter(([id]) => id.startsWith("input_select."))
+              .map(([id, state]) => ({ id: id.split(".")[1], name: state.attributes.friendly_name, options: [...state.attributes.options] }));
+          case "input_select/create": {
+            const id = arg.name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+            states["input_select." + id] = { state: arg.options[0], attributes: { friendly_name: arg.name, options: [...arg.options] } };
+            return { id };
+          }
+          case "input_select/update":
+            states["input_select." + arg.input_select_id].attributes.options = [...arg.options];
+            return { id: arg.input_select_id };
           case "schedule/list":
             return structuredClone(helpers);
           case "modern_schedule/profiles":
@@ -175,9 +214,9 @@
               for (const k of Object.keys(presets)) delete presets[k];
               Object.assign(presets, arg.presets);
             }
-            return structuredClone({ presets, entities: schedules });
+            return structuredClone({ presets, entities: schedules, targets });
           case "schedule/create": {
-            const h = { ...arg, id: "plan_" + helpers.length };
+            const h = { ...arg, id: "plan_" + ++helperSequence };
             helpers.push(h);
             schedules[h.id] = "schedule." + h.id;
             return structuredClone(h);

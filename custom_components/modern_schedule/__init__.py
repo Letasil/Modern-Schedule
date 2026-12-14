@@ -15,10 +15,13 @@ from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 
+from .heating import resolve_targets, signature
+
 
 DOMAIN = "modern_schedule"
 LOG = logging.getLogger(__name__)
 MISSING = {"unavailable", "unknown"}
+TARGETS_CHANGED = DOMAIN + "_targets_changed"
 
 
 def bounded(value, attrs, low, high):
@@ -39,12 +42,24 @@ class Controller:
         self.hass = hass
         self.entry = entry
         self.unlisten = None
-        self.locks = {}
+        self.lock = asyncio.Lock()
+        self._topology = None
         self.active = True
 
     @property
     def profiles(self):
         return self.entry.options.get("profiles", {})
+
+    @property
+    def topology(self):
+        if self._topology is None:
+            self._topology = resolve_targets(self.hass.states.async_all(("climate", "group")), self.profiles)
+        return self._topology
+
+    @callback
+    def update_targets(self):
+        self._topology = None
+        self.hass.bus.async_fire(TARGETS_CHANGED)
 
     def schedule_entity(self, profile):
         return er.async_get(self.hass).async_get_entity_id("schedule", "schedule", profile["helper"])
@@ -59,18 +74,29 @@ class Controller:
     def changed(self, event):
         eid = event.data["entity_id"]
         old, new = event.data.get("old_state"), event.data.get("new_state")
+        if eid.startswith(("climate.", "group.")) and signature(old) != signature(new):
+            self.update_targets()
         recovered = new is not None and new.state not in MISSING and (not old or old.state in MISSING)
+        targets, owners = self.topology
         for climate, profile in self.profiles.items():
             if eid in (self.schedule_entity(profile),profile.get("holiday"),profile.get("vacation")) or (
-                recovered and eid in (climate, profile.get("priority_entity"))
+                recovered and (eid in (climate, profile.get("priority_entity")) or owners.get(eid) == climate)
             ):
                 self.hass.async_create_task(self.apply(climate))
 
     async def apply(self, climate):
-        async with self.locks.setdefault(climate, asyncio.Lock()):
+        async with self.lock:
             profile = self.profiles.get(climate)
             if not self.active or not profile:
                 return
+            targets, owners = self.topology
+            owner = owners.get(climate, climate)
+            if owner != climate and owner in self.profiles:
+                return
+            controls = targets.get(climate, {}).get("controls", ())
+            # Keep established individual control until a group's own plan is assigned.
+            if not controls and climate.startswith("climate."):
+                controls = (climate,)
             helper = self.schedule_entity(profile)
             schedule = self.hass.states.get(helper) if helper else None
             if schedule is None or schedule.state not in ("on", "off"):
@@ -89,14 +115,15 @@ class Controller:
             preset = self.entry.options.get("presets", {}).get(attrs.get("ms_profile"))
             if preset:
                 attrs["ms_temperature"] = preset["temperature"]
-            state = self.hass.states.get(climate)
-            if state and state.state not in MISSING and state.attributes.get("supported_features", 0) & 1:
-                try:
-                    value = bounded(attrs.get("ms_temperature", profile["comfort"] if active else profile["eco"]), state.attributes, "min_temp", "max_temp")
-                    if state.attributes.get("temperature") != value:
-                        await self.hass.services.async_call("climate", "set_temperature", {"entity_id":climate, "temperature":value}, blocking=True)
-                except (HomeAssistantError, ValueError, TypeError, KeyError) as exc:
-                    LOG.warning("Temperatur für %s: %s", climate, exc)
+            for entity_id in controls:
+                state = self.hass.states.get(entity_id)
+                if state and state.state not in MISSING and state.attributes.get("supported_features", 0) & 1:
+                    try:
+                        value = bounded(attrs.get("ms_temperature", profile["comfort"] if active else profile["eco"]), state.attributes, "min_temp", "max_temp")
+                        if state.attributes.get("temperature") != value:
+                            await self.hass.services.async_call("climate", "set_temperature", {"entity_id":entity_id, "temperature":value}, blocking=True)
+                    except (HomeAssistantError, ValueError, TypeError, KeyError) as exc:
+                        LOG.warning("Temperatur für %s: %s", entity_id, exc)
             eid = profile.get("priority_entity")
             target = self.hass.states.get(eid) if eid else None
             if target and target.state not in MISSING:
@@ -150,11 +177,15 @@ async def configure(hass, connection, msg):
         if p is None:
             values.pop(climate, None)
         else:
-            state = hass.states.get(climate)
-            if not state or state.domain != "climate" or not state.attributes.get("supported_features", 0) & 1:
+            controls = ctl.topology[0].get(climate, {}).get("controls", ())
+            if not controls and climate.startswith("climate."):
+                controls = (climate,)
+            states = [state for entity_id in controls if (state := hass.states.get(entity_id)) and state.attributes.get("supported_features", 0) & 1]
+            if not states:
                 raise ValueError("Thermostat mit einzelnem Sollwert erforderlich")
-            for key in ("comfort", "eco"):
-                bounded(p[key], state.attributes, "min_temp", "max_temp")
+            for state in states:
+                for key in ("comfort", "eco"):
+                    bounded(p[key], state.attributes, "min_temp", "max_temp")
             helper = ctl.schedule_entity(p)
             schedule = hass.states.get(helper) if helper else None
             if not schedule or not schedule.attributes.get("editable"):
@@ -172,6 +203,7 @@ async def configure(hass, connection, msg):
         connection.send_error(msg["id"], "invalid_profile", str(exc))
         return
     hass.config_entries.async_update_entry(ctl.entry, options={**ctl.entry.options,"profiles": values})
+    ctl.update_targets()
     await ctl.apply(climate)
     connection.send_result(msg["id"])
 
@@ -195,6 +227,7 @@ async def settings(hass, connection, msg):
             for key, item in proposed.items():
                 if not isinstance(item["name"], str) or not item["name"].strip() or not isfinite(float(item["temperature"])):
                     raise ValueError
+                item["temperature"] = float(item["temperature"])
             for profile in ctl.profiles.values():
                 for field in ("vacation_profile", "holiday_profile"):
                     if field in profile and profile[field] not in proposed:
@@ -208,7 +241,22 @@ async def settings(hass, connection, msg):
             await ctl.apply(climate)
     registry = er.async_get(hass)
     mapping = {e.unique_id:e.entity_id for e in registry.entities.values() if e.platform=="schedule" and e.domain=="schedule"}
-    connection.send_result(msg["id"], {"presets":presets,"entities":mapping})
+    connection.send_result(msg["id"], {"presets":presets,"entities":mapping,"targets":ctl.topology[0]})
+
+
+@ws.websocket_command({vol.Required("type"): DOMAIN + "/subscribe_targets"})
+@ws.require_admin
+@callback
+def subscribe_targets(hass, connection, msg):
+    @callback
+    def publish(_event=None):
+        ctl = hass.data.get(DOMAIN)
+        if ctl:
+            connection.send_message(ws.event_message(msg["id"], ctl.topology[0]))
+
+    connection.subscriptions[msg["id"]] = hass.bus.async_listen(TARGETS_CHANGED, publish)
+    connection.send_result(msg["id"])
+    publish()
 
 
 async def async_setup(hass, config):
@@ -221,6 +269,7 @@ async def async_setup(hass, config):
     hass.services.async_register(DOMAIN, "apply_room", apply_room, schema=vol.Schema({vol.Required("climate"): cv.entity_id}))
     ws.async_register_command(hass, profiles)
     ws.async_register_command(hass, configure)
+    ws.async_register_command(hass, subscribe_targets)
     return True
 
 

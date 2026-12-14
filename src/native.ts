@@ -1,5 +1,6 @@
 import { area } from "./area";
 export type State = { state: string; attributes: Record<string, any> };
+export type HeatingTarget = { members: string[]; controls: string[]; group: boolean };
 export type Hass = {
   states: Record<string, State>;
   areas: Record<string, { name: string }>;
@@ -10,8 +11,8 @@ export type Hass = {
   callWS<T = any>(data: Record<string, unknown>): Promise<T>;
   callApi(method: string, path: string, body?: unknown): Promise<any>;
   connection?: {
-    subscribeMessage: (
-      callback: () => void,
+    subscribeMessage: <T>(
+      callback: (data: T) => void,
       msg: object,
     ) => Promise<() => void>;
   };
@@ -23,7 +24,9 @@ export async function automate(
   helper: string,
   room: string,
 ) {
-  const key = "modern_schedule_" + id.slice(8),
+  const key = id.startsWith("group.")
+      ? "modern_schedule_group." + id.slice(6)
+      : "modern_schedule_" + id.slice(8),
     path = "config/automation/config/" + key;
   let prior;
   try {

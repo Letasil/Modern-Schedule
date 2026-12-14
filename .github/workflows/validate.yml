@@ -25,3 +25,29 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: git diff --exit-code -- custom_components
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node tests/browser.mjs
+        env:
+          CHROME_BIN: playwright
+      - name: Validate native helpers, groups and temperature control in Home Assistant
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" --entrypoint python ghcr.io/home-assistant/home-assistant:2025.1.0 /repo/tests/test_core.py
+      - run: python3 scripts/package.py "$RUNNER_TEMP/modern_schedule.zip"
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, '[release] ')
+    needs: [hacs, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish the HACS integration
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          archive="$RUNNER_TEMP/modern_schedule.zip"
+          python3 scripts/package.py "$archive"
+          gh release create "v$version" "$archive" --target "$GITHUB_SHA" --title "Modern-Schedule v$version" --notes-file "docs/releases/$version.md"
+          gh release download "v$version" --pattern modern_schedule.zip --dir "$RUNNER_TEMP/published"
+          cmp "$archive" "$RUNNER_TEMP/published/modern_schedule.zip"

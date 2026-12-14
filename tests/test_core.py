@@ -29,8 +29,12 @@ async def run(folder):
         attrs={"temperature":20,"hvac_modes":["heat","off"],"min_temp":5,"max_temp":30,"supported_features":1}
         eid="climate.buero"
         hass.states.async_set(eid,"heat",attrs)
+        calls = []
         async def change(call):
-            hass.states.async_set(call.data["entity_id"],"heat",{**attrs,"temperature":call.data["temperature"]})
+            entity_id = call.data["entity_id"]
+            calls.append(entity_id)
+            current = hass.states.get(entity_id)
+            hass.states.async_set(entity_id,"heat",{**current.attributes,"temperature":call.data["temperature"]})
         hass.services.async_register("climate","set_temperature",change)
         user=await hass.auth.async_create_user("Local Test", group_ids=["system-admin"])
         refresh=await hass.auth.async_create_refresh_token(user,client_id="http://localhost/")
@@ -48,6 +52,8 @@ async def run(folder):
                     seq+=1
                     await sock.send_json({"type":command,"id":seq,**args})
                     r=await sock.receive_json()
+                    while r.get("type") == "event":
+                        r=await sock.receive_json()
                     assert r["success"] is ok,r
                     return r.get("result")
                 category=await ws("config/category_registry/create",scope="automation",name="Heizung")
@@ -120,6 +126,59 @@ async def run(folder):
                 await ws("schedule/delete",schedule_id=clone)
                 assert len(await ws("schedule/list"))==1
                 await block({"ms_temperature":25});state(18,"Normal")
+
+                main, radiators = "climate.haupt", ["climate.links", "climate.rechts"]
+                virtual, underneath = "climate.virtuell", "climate.einzeln"
+                legacy, legacy_members = "group.flur", ["climate.flur_a", "climate.flur_b"]
+                for target in radiators + legacy_members + [underneath, "climate.buero_zwei"]:
+                    hass.states.async_set(target, "heat", attrs)
+                hass.states.async_set(main, "heat", {**attrs, "entity_id": [*radiators, radiators[0]]})
+                hass.states.async_set(virtual, "heat", {**attrs, "vtherm_over_climate": {"underlying_entities": [underneath]}})
+                hass.states.async_set(legacy, "heat", {"entity_id": legacy_members})
+                hass.states.async_set("group.overlap","on",{"entity_id":[radiators[0],"climate.buero_zwei"]})
+                hass.states.async_set("group.mixed","on",{"entity_id":[underneath,"input_select.prioritaet"]})
+                hass.states.async_set("group.cycle","on",{"entity_id":["group.cycle", virtual]})
+                targets=(await ws("modern_schedule/settings"))["targets"]
+                assert set(targets)=={eid,main,virtual,legacy,"climate.lager","climate.buero_zwei"},targets
+                assert targets[main]=={"members":radiators,"controls":[main],"group":True}
+                assert targets[virtual]=={"members":[underneath],"controls":[virtual],"group":False}
+                assert targets[legacy]=={"members":legacy_members,"controls":legacy_members,"group":True}
+
+                watch_id=seq+1
+                await ws("modern_schedule/subscribe_targets")
+                notice=await sock.receive_json()
+                assert notice["id"]==watch_id and notice["event"]==targets
+                await ws("unsubscribe_events",subscription=watch_id)
+
+                group_helper=(await ws("schedule/create",name="Gruppenplan"))["id"]
+                group_profile={"helper":group_helper,"comfort":22.5,"eco":18.5}
+                await ws("modern_schedule/configure",climate=radiators[0],profile=other,previous=None)
+                assert hass.states.get(radiators[0]).attributes["temperature"]==25
+                await ws("modern_schedule/configure",climate=main,profile=group_profile,previous=None)
+                await ws("modern_schedule/configure",climate=legacy,profile=group_profile,previous=None)
+                legacy_policy = {"alias":"Modern-Schedule · Flur","mode":"restart",
+                    "variables":{"ms_owner":legacy,"ms_schema":1},
+                    "triggers":[{"trigger":"state","entity_id":[(await ws("modern_schedule/settings"))["entities"][group_helper]]},
+                                {"trigger":"homeassistant","event":"start"}],
+                    "conditions":[],"actions":[{"action":"modern_schedule.apply_room","data":{"climate":legacy}}]}
+                async with session.post(url.rsplit("/", 1)[0]+"/modern_schedule_group.flur",headers=auth,json=legacy_policy) as result:
+                    assert result.status==200,await result.text()
+                await hass.async_block_till_done()
+                assert any(x["unique_id"]=="modern_schedule_group.flur" for x in await ws("config/entity_registry/list"))
+                assert (await ws("modern_schedule/profiles"))[radiators[0]]==other
+                assert all(hass.states.get(x).attributes["temperature"]==18.5 for x in [main,*legacy_members])
+                calls.clear()
+                await block({"ms_temperature":24.5})
+                assert radiators[0] not in calls
+                await ws("schedule/update",name="Gruppenplan",schedule_id=group_helper,
+                         **{day:[{"from":"00:00","to":"24:00","data":{"ms_temperature":21.5}}]})
+                await hass.async_block_till_done()
+                assert set(calls)=={main,*legacy_members},calls
+                assert all(hass.states.get(x).attributes["temperature"]==21.5 for x in [main,*legacy_members])
+                await ws("modern_schedule/configure",climate=main,profile=None,previous=group_profile)
+                await block({"ms_temperature":20.5})
+                assert hass.states.get(radiators[0]).attributes["temperature"]==20.5
+                assert (await ws("modern_schedule/profiles"))[legacy]==group_profile
         print("PASS: native helper, WebSocket CRUD, active block, Eco, comfort, priority, validation, reload, deactivation")
     finally:
         await hass.async_stop()
