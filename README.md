@@ -15,7 +15,7 @@ Modern-Schedule ist eine Heizungssteuerung von [SmartSphere](https://www.smart-s
 
 ![Wochenplan im hellen Design](docs/week-light.png)
 
-Die Beispielinstallation zeigt eine Büro-Heizgruppe, eine Flur-Heizgruppe und ein Hauptthermostat für den Empfang. Im Zeitblock zeigt der Editor einen Sollwert mit Nachkommastelle.
+Die Beispielinstallation zeigt zuerst die Heizgruppen für Büro und Flur. Danach folgt das einzelne Empfangsthermostat. Im Zeitblock zeigt der Editor einen Sollwert mit Nachkommastelle.
 
 ## Installation
 
@@ -37,11 +37,17 @@ In HACS unter **Benutzerdefinierte Repositories** die Adresse `https://github.co
 
 Mit **Neu** einen nativen Home-Assistant-Zeitplan erstellen. Alternativ einen vorhandenen, in der Oberfläche editierbaren Helfer auswählen. YAML-Zeitpläne werden in YAML gepflegt. Modern-Schedule speichert die Zeitblöcke ausschließlich im Schedule-Helfer. Im oberen Menü kannst du Pläne kopieren, umbenennen und nach dem Lösen aller Zuordnungen löschen.
 
-Unter **Räume → Zuordnen** für ein Hauptthermostat oder eine Heizgruppe einen Helfer auswählen. Die Auswahl **Neuen Helfer erstellen** erzeugt bei Bedarf einen Zeitplan. Mehrere unabhängige Heizgeräte können denselben Helfer verwenden. Die Anzeige nutzt die Bereichszuordnung der Entität und ersatzweise die des Geräts. Heizgeräte benötigen einen einzelnen Sollwert und einen Heizmodus.
+Unter **Räume → Zuordnen** für ein physikalisches Thermostat oder eine Heizgruppe einen Helfer auswählen. Die Auswahl **Neuen Helfer erstellen** erzeugt bei Bedarf einen Zeitplan. Mehrere unabhängige Heizgeräte können denselben Helfer verwenden. Die Anzeige nutzt die Bereichszuordnung der Entität und ersatzweise die des Geräts. Heizgeräte benötigen einen einzelnen Sollwert und einen Heizmodus.
 
-Modern-Schedule erkennt Gruppen über die von Home Assistant veröffentlichten Entitätsbeziehungen. Dazu gehören Klimaentitäten mit Mitgliedsliste und HA-Gruppen, die ausschließlich Heizthermostate oder weitere Heizgruppen enthalten. Bei einem übergeordneten Thermostat mit nur einem verknüpften Gerät erscheint das Hauptthermostat. Für eine Gruppe steuert der zugeordnete Plan alle Mitglieder. Zwei unabhängige Thermostate im selben Bereich bleiben einzeln steuerbar.
+Modern-Schedule erkennt Geräte anhand der Entitäts- und Geräteregistry von Home Assistant. Die Karte berücksichtigt die Integration, das registrierte Gerät und dessen Kennungen, gegebenenfalls auch Hersteller und Modell. Virtuelle Thermostate, Template-Entitäten, RoomMind-Räume und Overrides sowie Hilfs- und Proxy-Entitäten werden aus der normalen Auswahl ausgeblendet. Eine Climate-Entität ohne belastbare Gerätezuordnung bleibt ebenfalls ausgeblendet.
 
-Beim Upgrade bleiben Einzelzuordnungen untergeordneter Geräte erhalten. Sie gelten weiter, bis der Heizgruppe ein eigener Plan zugewiesen wird. Der Gruppenplan hat danach Vorrang. Beim Lösen der Gruppenzuordnung greifen die bisherigen Einzelpläne bei ihren nächsten Zeit- oder Sensorwechseln wieder. Im Gruppendialog lassen sich alte Einzelzuordnungen nach Bestätigung gesondert lösen. Die Zeitplanhelfer und ihre Zeitblöcke bleiben dabei erhalten.
+Heizgruppen stehen oben. Dazu zählen Home-Assistant-Gruppen mit Heizthermostaten oder weiteren Heizgruppen, steuerbare Climate-Gruppen mit veröffentlichter Mitgliedsliste und native Homematic IP Cloud-Heizgruppen. In der Übersicht erscheint für eine erkannte Gruppe nur das gemeinsame Steuerziel. Für die Zuordnung einzelner Mitglieder verwendet die Karte die veröffentlichten Entitätsbeziehungen. Der Home-Assistant-Bereich dient der Anzeige. Zwei unabhängige Geräte im selben Bereich lassen sich einzeln zuordnen.
+
+Mit RoomMind 2.2 erscheinen die physikalischen Wandthermostate und Heizkörperregler. Eine Home-Assistant-Heizgruppe aus diesen Geräten erscheint als gemeinsames Steuerziel. RoomMind 2.2 stellt seine Raum- und Override-Entitäten zusätzlich in Home Assistant bereit. Modern-Schedule blendet diese in der Raumübersicht aus.
+
+Beim Upgrade bleiben Einzelzuordnungen untergeordneter Geräte erhalten. Sie gelten weiter, bis der Heizgruppe ein eigener Plan zugewiesen wird. Der Gruppenplan hat danach Vorrang. Beim Lösen der Gruppenzuordnung greifen die bisherigen Einzelpläne bei ihren nächsten Zeit- oder Sensorwechseln wieder. Im Gruppendialog lassen sich alte Einzelzuordnungen nach Bestätigung gesondert lösen. Andere vorhandene Zuordnungen kannst du im jeweiligen Zeitplan über **Ausgeblendete Zuordnungen** prüfen, bearbeiten oder lösen. Die Zeitplanhelfer und ihre Zeitblöcke bleiben dabei erhalten.
+
+Die [Prüfmatrix](docs/testing.md) beschreibt die automatisierten Tests und ihre Abdeckung.
 
 **Beispiel für einen gemeinsamen Plan** · Büro und Besprechung demselben Helfer zuweisen. Montag 04:00 bis 08:00 als Komfort eintragen. Beide Thermostate verwenden ihre jeweilige Komforttemperatur. Ein eigenes Profil mit 20 °C gilt für beide. Außerhalb der Blöcke gilt der Eco-Wert des jeweiligen Thermostats.
 

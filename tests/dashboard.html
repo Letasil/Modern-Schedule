@@ -154,10 +154,16 @@
       states["climate.flur_b"] = structuredClone(states["climate.empfang"]);
       addGroup("group.flur", "Flur", ["climate.flur_a", "climate.flur_b"],
         ["climate.flur_a", "climate.flur_b"], true, "flur");
-      states["climate.empfang_regler"] = structuredClone(states["climate.empfang"]);
-      addGroup("climate.empfang_haupt", "Empfang Haupt", ["climate.empfang_regler"],
-        ["climate.empfang_haupt"], false, "empfang");
-      delete targets["climate.empfang"];
+      states["climate.wohnzimmer"] = structuredClone(states["climate.empfang"]);
+      states["climate.wohnzimmer"].attributes.friendly_name = "Wohnzimmer RoomMind";
+      states["climate.wohnzimmer_override"] = structuredClone(states["climate.wohnzimmer"]);
+      states["climate.wohnzimmer_override"].attributes.friendly_name = "Wohnzimmer Override";
+      if (new URL(location.href).searchParams.has("legacy")) {
+        rooms["climate.wohnzimmer_override"] = { helper: "buero", comfort: 21, eco: 17 };
+      }
+      const sorted = Object.entries(targets).sort(([, a], [, b]) => Number(b.group) - Number(a.group));
+      for (const id of Object.keys(targets)) delete targets[id];
+      Object.assign(targets, Object.fromEntries(sorted));
     }
     let helperSequence = 0;
     window.fixture = { helpers, rooms, presets, states, targets, automations, card };

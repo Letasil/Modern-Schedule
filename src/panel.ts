@@ -42,6 +42,9 @@ const labels = {
     wholeGroup: "Der Zeitplan gilt für die gesamte Heizgruppe.",
     legacy: "Bestehende Zuordnungen",
     unlinkLegacy: "Frühere Einzelzuordnungen lösen",
+    savedTargets: "Ausgeblendete Zuordnungen",
+    savedTargetsInfo: "Diese bestehenden Zuordnungen gehören zum gewählten Zeitplan.",
+    noHeatingTargets: "Keine Heizgruppen oder physikalischen Thermostate verfügbar.",
   },
   en: {
     plan: "Schedule",
@@ -70,6 +73,9 @@ const labels = {
     wholeGroup: "The schedule applies to the whole heating group.",
     legacy: "Existing assignments",
     unlinkLegacy: "Unlink previous individual assignments",
+    savedTargets: "Hidden assignments",
+    savedTargetsInfo: "These existing assignments belong to the selected schedule.",
+    noHeatingTargets: "No heating groups or physical thermostats are available.",
   },
 };
 const empty = () => Object.fromEntries(days.map((day) => [day, []]));
@@ -137,20 +143,7 @@ class Schedule extends LitElement {
     return this.plans.find((p) => p.id === this.active);
   }
   get ids() {
-    if (this.targets) return Object.keys(this.targets);
-    return [
-      ...new Set([
-        ...Object.keys(this.rooms),
-        ...Object.keys(this.hass.states).filter(
-          (k) =>
-            k.startsWith("climate.") &&
-            this.hass.states[k].attributes.supported_features & 1 &&
-            this.hass.states[k].attributes.hvac_modes?.some((m: string) =>
-              ["heat", "heat_cool"].includes(m),
-            ),
-        ),
-      ]),
-    ];
+    return Object.keys(this.targets ?? {});
   }
   name(id: string) {
     return this.hass.states[id]?.attributes.friendly_name || id;
@@ -178,6 +171,11 @@ class Schedule extends LitElement {
   }
   legacy(id: string) {
     return (this.targets?.[id]?.members ?? []).filter((member) => this.rooms[member]);
+  }
+  savedTargets() {
+    if (!this.plan) return [];
+    const represented = new Set(this.ids.flatMap((id) => [id, ...this.legacy(id)]));
+    return Object.keys(this.rooms).filter((id) => !represented.has(id) && this.rooms[id].helper === this.active);
   }
   effectiveProfiles() {
     const covered = new Set(this.ids.flatMap((id) => this.rooms[id] ? this.legacy(id) : []));
@@ -391,11 +389,12 @@ class Schedule extends LitElement {
   dashboard() {
     const groups = new Map<string, string[]>();
     for (const id of this.ids) {
-      const key = area(this.hass, id) || id;
+      const key = (this.targets?.[id]?.group ? "group:" : "climate:") + (area(this.hass, id) || id);
       const group = groups.get(key) || [];
       group.push(id);
       groups.set(key, group);
     }
+    if (!groups.size && this.targets) return html`<p>${this.t.noHeatingTargets}</p>`;
     return html`<div class="rooms">
       ${[...groups.values()].map(
         (ids) =>
@@ -817,6 +816,10 @@ class Schedule extends LitElement {
         </p>`;
       case "legacy":
         return html`<p>${this.tip("unlinkLegacy")}</p>`;
+      case "savedTargets":
+        return html`<p>${t.savedTargetsInfo}</p><div class="actions">
+          ${this.savedTargets().map((id) => this.button("assign", this.name(id) + " · " + id, () => this.assign(id)))}
+        </div>`;
       default:
         return this.field("name", "Name");
     }
@@ -959,6 +962,7 @@ class Schedule extends LitElement {
             rename: t.rename,
             remove: t.remove,
             legacy: t.unlinkLegacy,
+            savedTargets: t.savedTargets,
           } as Data
         )[d.kind]
       : "";
@@ -992,6 +996,7 @@ class Schedule extends LitElement {
             <p class="assigned">
               ${assigned.map((id) => (this.targets?.[id]?.group ? t.group + " · " : "") + this.room(id) + " · " + id).join("  /  ") || "Keine Zuordnung"}
             </p>
+            ${this.savedTargets().length ? this.button("savedTargets", t.savedTargets, () => this.show("savedTargets")) : nothing}
             <nav>
               ${[
                 ["dashboard", t.rooms, "rooms"],
@@ -1043,13 +1048,13 @@ class Schedule extends LitElement {
                     </div>
                     ${this.dialogBody(d)}
                     <p role="alert">${this.error}</p>
-                    <footer>
+                    ${d.kind === "savedTargets" ? nothing : html`<footer>
                       <button class="primary" ?disabled=${this.busy}
                         data-help=${this.tip(d.kind === "remove" ? "removePlan" : d.kind === "legacy" ? "unlinkLegacy" : "save")}
                         aria-description=${this.tip(d.kind === "remove" ? "removePlan" : d.kind === "legacy" ? "unlinkLegacy" : "save")}>
                         ${d.kind === "remove" ? t.remove : t.save}
                       </button>
-                    </footer>
+                    </footer>`}
                     ${this.tooltip()}
                   </form>`
                 : nothing

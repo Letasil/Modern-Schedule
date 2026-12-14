@@ -13,9 +13,9 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
 
-from .heating import resolve_targets, signature
+from .heating import resolve_targets, signature, visible_targets
 
 
 DOMAIN = "modern_schedule"
@@ -41,9 +41,10 @@ class Controller:
     def __init__(self, hass, entry):
         self.hass = hass
         self.entry = entry
-        self.unlisten = None
+        self.listeners = []
         self.lock = asyncio.Lock()
         self._topology = None
+        self._visible = None
         self.active = True
 
     @property
@@ -56,19 +57,59 @@ class Controller:
             self._topology = resolve_targets(self.hass.states.async_all(("climate", "group")), self.profiles)
         return self._topology
 
+    @property
+    def visible(self):
+        if self._visible is None:
+            entities = er.async_get(self.hass).entities
+            relevant = {
+                entity_id: entity for entity_id, entity in entities.items()
+                if entity_id.startswith(("climate.", "group."))
+            }
+            devices = dr.async_get(self.hass).devices
+            configs = {entry.entry_id: entry for entry in self.hass.config_entries.async_entries()}
+            self._visible = visible_targets(
+                self.hass.states.async_all(("climate", "group")), self.profiles,
+                relevant, devices, configs,
+            )
+        return self._visible
+
     @callback
     def update_targets(self):
         self._topology = None
+        self._visible = None
         self.hass.bus.async_fire(TARGETS_CHANGED)
 
     def schedule_entity(self, profile):
         return er.async_get(self.hass).async_get_entity_id("schedule", "schedule", profile["helper"])
 
     def watch(self):
-        if self.unlisten:
-            self.unlisten()
+        self.stop_watching()
         # Wildcard also catches schedule entity renames and late-loaded entities.
-        self.unlisten = self.hass.bus.async_listen("state_changed", self.changed)
+        self.listeners.extend((
+            self.hass.bus.async_listen("state_changed", self.changed),
+            self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self.registry_changed),
+            self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self.registry_changed),
+        ))
+
+    def stop_watching(self):
+        for remove in self.listeners:
+            remove()
+        self.listeners.clear()
+
+    @callback
+    def registry_changed(self, event):
+        entity_ids = (event.data.get("entity_id", ""), event.data.get("old_entity_id", ""))
+        if event.event_type == dr.EVENT_DEVICE_REGISTRY_UPDATED or any(
+            (entity or "").startswith(("climate.", "group.")) for entity in entity_ids
+        ):
+            self._visible = None
+            self.hass.bus.async_fire(TARGETS_CHANGED)
+
+    def controls_for(self, entity_id):
+        visible, _owners = self.visible
+        established, _former_owners = self.topology
+        target = visible.get(entity_id) or established.get(entity_id, {})
+        return target.get("controls") or ((entity_id,) if entity_id.startswith("climate.") else ())
 
     @callback
     def changed(self, event):
@@ -76,11 +117,15 @@ class Controller:
         old, new = event.data.get("old_state"), event.data.get("new_state")
         if eid.startswith(("climate.", "group.")) and signature(old) != signature(new):
             self.update_targets()
+        if not self.profiles:
+            return
         recovered = new is not None and new.state not in MISSING and (not old or old.state in MISSING)
-        targets, owners = self.topology
+        _targets, owners = self.topology
+        _visible, visible_owners = self.visible
         for climate, profile in self.profiles.items():
             if eid in (self.schedule_entity(profile),profile.get("holiday"),profile.get("vacation")) or (
-                recovered and (eid in (climate, profile.get("priority_entity")) or owners.get(eid) == climate)
+                recovered and (eid in (climate, profile.get("priority_entity")) or
+                               climate in (owners.get(eid), visible_owners.get(eid)))
             ):
                 self.hass.async_create_task(self.apply(climate))
 
@@ -89,14 +134,22 @@ class Controller:
             profile = self.profiles.get(climate)
             if not self.active or not profile:
                 return
-            targets, owners = self.topology
-            owner = owners.get(climate, climate)
+            established, owners = self.topology
+            visible, visible_owners = self.visible
+            owner = visible_owners.get(climate, climate)
             if owner != climate and owner in self.profiles:
                 return
-            controls = targets.get(climate, {}).get("controls", ())
-            # Keep established individual control until a group's own plan is assigned.
-            if not controls and climate.startswith("climate."):
-                controls = (climate,)
+            # Keep an existing controller active until an overlapping verified group is assigned.
+            former_owner = owners.get(climate, climate)
+            if former_owner != climate and former_owner in self.profiles and not visible.get(climate, {}).get("group"):
+                return
+            if climate not in visible and any(
+                target["group"] and entity in self.profiles
+                and set(target["members"]).intersection(established.get(climate, {}).get("members", ()))
+                for entity, target in visible.items()
+            ):
+                return
+            controls = self.controls_for(climate)
             helper = self.schedule_entity(profile)
             schedule = self.hass.states.get(helper) if helper else None
             if schedule is None or schedule.state not in ("on", "off"):
@@ -179,9 +232,7 @@ async def configure(hass, connection, msg):
         if p is None:
             values.pop(climate, None)
         else:
-            controls = ctl.topology[0].get(climate, {}).get("controls", ())
-            if not controls and climate.startswith("climate."):
-                controls = (climate,)
+            controls = ctl.controls_for(climate)
             states = [state for entity_id in controls if (state := hass.states.get(entity_id)) and state.attributes.get("supported_features", 0) & 1]
             if not states:
                 raise ValueError("Thermostat mit einzelnem Sollwert erforderlich")
@@ -243,7 +294,7 @@ async def settings(hass, connection, msg):
             await ctl.apply(climate)
     registry = er.async_get(hass)
     mapping = {e.unique_id:e.entity_id for e in registry.entities.values() if e.platform=="schedule" and e.domain=="schedule"}
-    connection.send_result(msg["id"], {"presets":presets,"entities":mapping,"targets":ctl.topology[0]})
+    connection.send_result(msg["id"], {"presets":presets,"entities":mapping,"targets":ctl.visible[0]})
 
 
 @ws.websocket_command({vol.Required("type"): DOMAIN + "/subscribe_targets"})
@@ -254,7 +305,7 @@ def subscribe_targets(hass, connection, msg):
     def publish(_event=None):
         ctl = hass.data.get(DOMAIN)
         if ctl:
-            connection.send_message(ws.event_message(msg["id"], ctl.topology[0]))
+            connection.send_message(ws.event_message(msg["id"], ctl.visible[0]))
 
     connection.subscriptions[msg["id"]] = hass.bus.async_listen(TARGETS_CHANGED, publish)
     connection.send_result(msg["id"])
@@ -301,6 +352,6 @@ async def async_setup_entry(hass, entry):
 async def async_unload_entry(hass, entry):
     ctl = hass.data.pop(DOMAIN)
     ctl.active = False
-    ctl.unlisten()
+    ctl.stop_watching()
     frontend.async_remove_panel(hass, "modern-schedule")
     return True

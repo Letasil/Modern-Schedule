@@ -6,7 +6,28 @@ from pathlib import Path
 from aiohttp import ClientSession
 from homeassistant import bootstrap, loader
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
+
+HEAT = {"temperature":20,"hvac_modes":["heat","off"],"min_temp":5,"max_temp":30,"supported_features":1}
+
+
+def thermostat(hass, config, target, platform, manufacturer, model, *, device=None, area=None, **attrs):
+    """Publish a thermostat state with native Home Assistant registry records."""
+    object_id = target.split(".", 1)[1]
+    device = device or dr.async_get(hass).async_get_or_create(
+        config_entry_id=config.entry_id, identifiers={(platform, object_id)},
+        manufacturer=manufacturer, model=model,
+    )
+    registry = er.async_get(hass)
+    record = registry.async_get_or_create("climate", platform, object_id,
+        config_entry=config, device_id=device.id, suggested_object_id=object_id)
+    assert record.entity_id == target
+    if area:
+        dr.async_get(hass).async_update_device(device.id, area_id=area)
+    hass.states.async_set(target, "heat", {**HEAT, **attrs})
+    return device
+
 
 async def run(folder):
     root = Path(__file__).resolve().parents[1]
@@ -26,9 +47,9 @@ async def run(folder):
         entry=(await hass.config_entries.flow.async_configure(result["flow_id"],{}))["result"]
         await hass.async_block_till_done()
         assert entry.state.value=="loaded"
-        attrs={"temperature":20,"hvac_modes":["heat","off"],"min_temp":5,"max_temp":30,"supported_features":1}
+        attrs=HEAT
         eid="climate.buero"
-        hass.states.async_set(eid,"heat",attrs)
+        thermostat(hass, entry, eid, "homematicip_cloud", "eQ-3", "HmIP-WTH-2")
         calls = []
         async def change(call):
             entity_id = call.data["entity_id"]
@@ -59,6 +80,8 @@ async def run(folder):
                 category=await ws("config/category_registry/create",scope="automation",name="Heizung")
                 assert category in await ws("config/category_registry/list",scope="automation")
                 area=await ws("config/area_registry/create",name="Büro")
+                assert list((await ws("modern_schedule/settings"))["targets"]) == [eid]
+                await ws("config/entity_registry/update",entity_id=eid,area_id=area["area_id"])
                 auth={"Authorization":"Bearer "+hass.auth.async_create_access_token(refresh)}
                 url=f"http://127.0.0.1:{port}/api/config/automation/config/modern_schedule_buero"
                 policy={"alias":"Modern-Schedule · Büro · climate.buero","mode":"restart",
@@ -100,7 +123,8 @@ async def run(folder):
                 await ws("modern_schedule/settings",previous=settings["presets"],presets={**settings["presets"],"custom":{"name":"Test","temperature":20}})
                 await block({"ms_profile":"custom"});state(20,"Normal")
                 second="climate.lager"
-                hass.states.async_set(second,"heat",attrs)
+                thermostat(hass, entry, second, "shelly", "Shelly", "BLU TRV", area=area["area_id"])
+                assert set((await ws("modern_schedule/settings"))["targets"]) == {eid, second}
                 other={"helper":helper,"comfort":21,"eco":16}
                 await ws("modern_schedule/configure",climate=second,previous=None,profile=other)
                 await block({"ms_temperature":24});state(24,"Normal")
@@ -143,33 +167,83 @@ async def run(folder):
                 assert len(await ws("schedule/list"))==1
                 await block({"ms_temperature":25});state(18,"Normal")
 
-                main, radiators = "climate.haupt", ["climate.links", "climate.rechts"]
+                main, radiators = "climate.haupt", ["climate.links", "climate.rechts", "climate.wand", "climate.aqara", "climate.danfoss"]
                 virtual, underneath = "climate.virtuell", "climate.einzeln"
                 legacy, legacy_members = "group.flur", ["climate.flur_a", "climate.flur_b"]
-                for target in radiators + legacy_members + [underneath, "climate.buero_zwei"]:
-                    hass.states.async_set(target, "heat", attrs)
-                hass.states.async_set(main, "heat", {**attrs, "entity_id": [*radiators, radiators[0]]})
-                hass.states.async_set(virtual, "heat", {**attrs, "vtherm_over_climate": {"underlying_entities": [underneath]}})
+                hardware = [("zwave_js", "Eurotronic", "Spirit"), ("shelly", "Shelly", "TRV"),
+                            ("homematicip_cloud", "eQ-3", "HmIP-WTH"), ("zha", "Aqara", "E1"),
+                            ("zwave_js", "Danfoss", "LC-13")]
+                for target, metadata in zip(radiators, hardware, strict=True):
+                    device = thermostat(hass, entry, target, *metadata, area=area["area_id"])
+                    if target == radiators[2]:
+                        synonym = "climate.zweiter_wand_eintrag"
+                        thermostat(hass, entry, synonym, *metadata, device=device, area=area["area_id"])
+                for target in [*legacy_members, underneath, "climate.buero_zwei"]:
+                    thermostat(hass, entry, target, "test_vendor", "Test Vendor", "Heating Model")
+                hass.states.async_set(main, "heat", {**attrs, "entity_id": [*radiators[:2], synonym, *radiators[3:], radiators[0]]})
+                thermostat(hass, entry, virtual, "versatile_thermostat", "Virtual", "Proxy",
+                           vtherm_over_climate={"underlying_entities": [underneath]})
+                thermostat(hass, entry, "climate.normaler_name", "template", "Looks Physical", "Model T")
+                thermostat(hass, entry, "climate.hilfsskript", "script", "Looks Physical", "Model S")
+                thermostat(hass, entry, "climate.helper", "modern_thermostat", "Looks Physical", "Model M")
+                thermostat(hass, entry, "climate.roommind_eintrag_override", "roommind", "RoomMind", "Override",
+                           entity_type="group", entity_id=[underneath])
+                # The registry, rather than a name suffix, supplies the evidence of a physical device.
+                hass.states.async_set("climate.shelly_trv_bad", "heat", attrs)
                 hass.states.async_set(legacy, "heat", {"entity_id": legacy_members})
                 hass.states.async_set("group.overlap","on",{"entity_id":[radiators[0],"climate.buero_zwei"]})
                 hass.states.async_set("group.mixed","on",{"entity_id":[underneath,"input_select.prioritaet"]})
                 hass.states.async_set("group.cycle","on",{"entity_id":["group.cycle", virtual]})
                 targets=(await ws("modern_schedule/settings"))["targets"]
-                assert set(targets)=={eid,main,virtual,legacy,"climate.lager","climate.buero_zwei"},targets
-                assert targets[main]=={"members":radiators,"controls":[main],"group":True}
-                assert targets[virtual]=={"members":[underneath],"controls":[virtual],"group":False}
+                assert set(targets)=={eid,main,underneath,legacy,"climate.lager","climate.buero_zwei"},targets
+                assert list(targets)[:2] == [main, legacy]
+                assert targets[main]=={"members":sorted([*radiators, synonym]),"controls":[main],"group":True}
+                assert targets[underneath]=={"members":[],"controls":[underneath],"group":False}
                 assert targets[legacy]=={"members":legacy_members,"controls":legacy_members,"group":True}
+                native_group = "climate.homematic_gruppe"
+                thermostat(hass, entry, native_group, "homematicip_cloud", "eQ-3", "HmIP-Heating-Group")
+                await hass.async_block_till_done()
+                targets = (await ws("modern_schedule/settings"))["targets"]
+                assert list(targets)[:3] == [main, legacy, native_group]
+                assert targets[native_group] == {"members": [], "controls": [native_group], "group": True}
 
                 watch_id=seq+1
                 await ws("modern_schedule/subscribe_targets")
                 notice=await sock.receive_json()
                 assert notice["id"]==watch_id and notice["event"]==targets
+                registry = er.async_get(hass)
+                registry.async_update_entity(second, hidden_by=er.RegistryEntryHider.USER)
+                notice=await asyncio.wait_for(sock.receive_json(), timeout=10)
+                assert notice["id"]==watch_id and second not in notice["event"]
+                registry.async_update_entity(second, hidden_by=None)
+                notice=await asyncio.wait_for(sock.receive_json(), timeout=10)
+                assert notice["id"]==watch_id and notice["event"]==targets
                 await ws("unsubscribe_events",subscription=watch_id)
+
+                # A future RoomMind group must expose explicit group metadata and real member devices.
+                roommind_group = "climate.roommind_heizkreis_climate"
+                thermostat(hass, entry, roommind_group, "roommind", "RoomMind", "Group",
+                           entity_type="group", entity_id=[underneath, "climate.buero_zwei"])
+                await hass.async_block_till_done()
+                detected = (await ws("modern_schedule/settings"))["targets"]
+                assert detected[roommind_group] == {"members": ["climate.buero_zwei", underneath],
+                                                    "controls": [roommind_group], "group": True}
+                assert underneath not in detected and "climate.buero_zwei" not in detected
+                hass.states.async_remove(roommind_group)
+
+                # A profile saved by an earlier release remains functional and editable after reload.
+                await ws("modern_schedule/configure",climate=virtual,profile=other,previous=None)
+                assert await hass.config_entries.async_reload(entry.entry_id)
+                assert (await ws("modern_schedule/profiles"))[virtual] == other
+                assert virtual not in (await ws("modern_schedule/settings"))["targets"]
+                await block({"ms_temperature":24.5})
+                assert hass.states.get(virtual).attributes["temperature"] == 24.5
+                await ws("modern_schedule/configure",climate=virtual,profile=None,previous=other)
 
                 group_helper=(await ws("schedule/create",name="Gruppenplan"))["id"]
                 group_profile={"helper":group_helper,"comfort":22.5,"eco":18.5}
                 await ws("modern_schedule/configure",climate=radiators[0],profile=other,previous=None)
-                assert hass.states.get(radiators[0]).attributes["temperature"]==25
+                assert hass.states.get(radiators[0]).attributes["temperature"]==24.5
                 await ws("modern_schedule/configure",climate=main,profile=group_profile,previous=None)
                 await ws("modern_schedule/configure",climate=legacy,profile=group_profile,previous=None)
                 legacy_policy = {"alias":"Modern-Schedule · Flur","mode":"restart",
@@ -195,7 +269,7 @@ async def run(folder):
                 await block({"ms_temperature":20.5})
                 assert hass.states.get(radiators[0]).attributes["temperature"]==20.5
                 assert (await ws("modern_schedule/profiles"))[legacy]==group_profile
-        print("PASS: native helper, WebSocket CRUD, active block, Eco, comfort, priority, validation, reload, deactivation")
+        print("PASS: helpers, profiles, priorities, overrides, automations, reload; native registries, 2/5-device groups, duplicate device aliases, virtual filtering and subscription updates")
     finally:
         await hass.async_stop()
 

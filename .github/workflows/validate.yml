@@ -32,6 +32,12 @@ jobs:
       - name: Validate native helpers, groups and temperature control in Home Assistant
         run: |
           docker run --rm -v "$PWD:/repo:ro" --entrypoint python ghcr.io/home-assistant/home-assistant:2025.1.0 /repo/tests/test_core.py
+      - name: Validate RoomMind rooms, overrides and a heating group
+        run: |
+          git clone --quiet --depth 1 --branch v2.2.0 https://github.com/snazzybean/roommind.git "$RUNNER_TEMP/roommind"
+          test "$(git -C "$RUNNER_TEMP/roommind" rev-parse HEAD)" = db60eaa45cb865798b0a17e3701d907658845351
+          docker run --rm -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/roommind/custom_components/roommind:/roommind:ro" \
+            --entrypoint python ghcr.io/home-assistant/home-assistant:2026.12.0 /repo/tests/test_roommind.py /roommind
       - run: python3 scripts/package.py "$RUNNER_TEMP/modern_schedule.zip"
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, '[release] ')

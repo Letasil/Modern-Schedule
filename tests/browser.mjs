@@ -23,7 +23,7 @@ const server = createServer(async (req, res) => {
   }
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-const url = `http://127.0.0.1:${server.address().port}/tests/dashboard.html?groups=1`;
+const url = `http://127.0.0.1:${server.address().port}/tests/dashboard.html?groups=1&legacy=1`;
 
 async function check(browser, profile) {
   const context = await browser.newContext(devices[profile]);
@@ -52,9 +52,21 @@ async function check(browser, profile) {
     const group = card.locator("article").filter({ hasText: "Heizgruppe Büro" });
     await group.waitFor();
     assert.equal(await card.locator(".device").count(), 3);
-    assert.doesNotMatch(await card.locator(".rooms").innerText(), /Heizkörper Büro|Heizkörper Besprechung|flur_a/i);
+    assert.doesNotMatch(await card.locator(".rooms").innerText(), /Heizkörper Büro|Heizkörper Besprechung|flur_a|Wohnzimmer/i);
+    const displayed = await card.locator("article").allTextContents();
+    assert.match(displayed[0], /Heizgruppe Büro/);
+    assert.match(displayed[1], /Heizgruppe\s*·\s*Flur/);
+    assert.match(displayed[2], /Heizkörper Empfang/);
     assert.match(await group.innerText(), /Bestehende Zuordnungen · 2/);
     assert.ok(await allHaveHelp(card));
+    await clickButton("Ausgeblendete Zuordnungen");
+    assert.ok(await allHaveHelp(dialog));
+    await clickButton("Wohnzimmer Override · climate.wohnzimmer_override", dialog);
+    assert.equal(await dialog.getByLabel("Komfort · °C", { exact: true }).inputValue(), "21,0");
+    await dialog.getByLabel("Komfort · °C", { exact: true }).fill("21,5");
+    await submit();
+    assert.equal(await read(() => fixture.rooms["climate.wohnzimmer_override"].comfort), 21.5);
+    assert.doesNotMatch(await card.locator(".rooms").innerText(), /Wohnzimmer/);
     if (touch) {
       await clickButton("Hilfe");
       await clickButton("Neu");
