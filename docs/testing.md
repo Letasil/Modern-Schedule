@@ -1,5 +1,11 @@
 # Prüfmatrix
 
+## 1.4.0
+
+Home Assistant Core 2026.12.2 und 2026.12.0b7 mit simulierten Thermostaten und nativer Registry. Geprüft wurden Mehrfachverknüpfung, ungültige Einträge, Speicherung über das Neuladen der Integration hinaus, Konflikte, Entfernen, Raumzuordnung und Gruppen. Chrome und Edge mit Desktop-, Smartphone- und Tablet-Profilen sowie Firefox in drei Fenstergrößen. Die neue Profilansicht und der Assistent sind in der README in beiden Farbschemata enthalten. Alle zehn Screenshots messen 1440 × 1080 Pixel.
+
+## 1.3.0
+
 | Prüfung | Abdeckung |
 | --- | --- |
 | Home Assistant Core 2025.1.0 | Native Entitäts- und Geräteregistry. Ein einzelnes Wandthermostat, zwei Geräte verschiedener Hersteller, registrierte Testgeräte von Homematic IP, Shelly, Danfoss, Eurotronic und Aqara. Zwei parallele Gruppen mit zwei und fünf Geräten, Mitglied mit Registry-Alias, Homematic IP Cloud-Gruppe, überlappende und ungültige Gruppen sowie Registry-Änderungen während der Laufzeit. |

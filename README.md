@@ -1,8 +1,8 @@
-# Modern-Schedule 1.3.0
+# Modern-Schedule 1.4.0
 
 Modern-Schedule ist eine Heizungssteuerung von [SmartSphere](https://www.smart-sphere.eu/) für Home Assistant. Eine Lovelace-Karte verbindet die Raumübersicht mit der Wochenplanung. Die Integration führt die Temperaturwechsel auch bei geschlossenem Browser aus.
 
-**[Modern-Schedule v1.3.0 herunterladen](https://github.com/Letasil/Modern-Schedule/releases/download/v1.3.0/modern_schedule.zip)**
+**[Modern-Schedule v1.4.0 herunterladen](https://github.com/Letasil/Modern-Schedule/releases/download/v1.4.0/modern_schedule.zip)**
 
 ![Wochenplan mit Komfort- und Nachtblöcken](docs/week-dark.png)
 
@@ -26,7 +26,7 @@ Die Beispielinstallation zeigt zuerst die Heizgruppen für Büro und Flur. Danac
 
 1. Den Inhalt des Release-Anhangs **modern_schedule.zip** in **custom_components/modern_schedule/** entpacken.
 2. Home Assistant neu starten. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Modern-Schedule** auswählen. Für die Bearbeitung ist ein Administratorkonto erforderlich.
-3. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/modern_schedule_assets/panel.js?v=1.3.0` als JavaScript-Modul hinzufügen. Die Ressourcenverwaltung setzt gegebenenfalls den erweiterten Benutzermodus voraus.
+3. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/modern_schedule_assets/panel.js?v=1.4.0` als JavaScript-Modul hinzufügen. Die Ressourcenverwaltung setzt gegebenenfalls den erweiterten Benutzermodus voraus.
 4. Eine manuelle Karte hinzufügen. Die gleiche Oberfläche ist auch über die Seitenleiste erreichbar.
 
 ```yaml
@@ -109,7 +109,7 @@ Die Schreibweise muss exakt stimmen. Doppelte Einträge und Sonderzeichen vermei
 
 ## Changelog
 
-Die Versionsübersicht steht im [Changelog](CHANGELOG.md).
+**1.4.0** ergänzt die Helferzuordnung, den Input-Select-Assistenten und die Thermostatwahl je Raum. Die Versionsübersicht steht im [Changelog](CHANGELOG.md).
 
 ## Lizenz
 

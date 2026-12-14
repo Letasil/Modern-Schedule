@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- Vorhandene Input-Select-Helfer lassen sich unter **Profile** einem oder mehreren Temperaturprofilen zuordnen. Die Auswahl bleibt in Home Assistant gespeichert. Die Karte kennzeichnet fehlende Optionen und abweichende Schreibweisen.
+- Der Assistent **Wie muss mein Input_Select aussehen?** zeigt ein YAML-Beispiel und erklärt die Namensregeln. Die Bedienhilfe öffnet direkt einen Hinweis.
+- Die Raumübersicht fasst Heizgeräte pro Bereich zusammen. Über das Zahnrad lassen sich Thermostate und Heizgruppen wählen. Bestehende Zuordnungen bleiben erreichbar.
+- Bei widersprüchlichen Profilanforderungen bleibt der gemeinsame Helfer unverändert. Separate Helfer für Temperaturprofile und Raumprioritäten verhindern konkurrierende Schreibzugriffe.
+
 ## 1.3.0
 
 - Die Raumübersicht erkennt physikalische Thermostate anhand der Home-Assistant-Registry. Raum- und Override-Entitäten von RoomMind, Templates, Helfer und Proxys werden ausgeblendet.
