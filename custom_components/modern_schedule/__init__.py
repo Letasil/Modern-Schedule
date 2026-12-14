@@ -156,24 +156,24 @@ class Controller:
                 return
             active = schedule.state == "on"
             attrs = schedule.attributes if active else {}
+            option = attrs.get("ms_priority")
             # A vacation overrides a holiday. Missing sensors do not override the schedule.
-            attrs = dict(attrs)
             for key in ("vacation", "holiday"):
                 sensor = profile.get(key)
                 signal = "off" if key == "holiday" and profile.get("holiday_inverted") else "on"
                 if sensor and self.hass.states.is_state(sensor, signal):
                     attrs = {"ms_profile": profile.get(key + "_profile")}
                     if key == "vacation" and profile.get("vacation_priority"):
-                        attrs["ms_priority"] = profile["vacation_priority"]
+                        option = profile["vacation_priority"]
                     break
             preset = self.entry.options.get("presets", {}).get(attrs.get("ms_profile"))
-            if preset:
-                attrs["ms_temperature"] = preset["temperature"]
+            default_temperature = preset["temperature"] if preset else profile["comfort"] if active else profile["eco"]
+            setpoint = attrs.get("ms_temperature", default_temperature)
             for entity_id in controls:
                 state = self.hass.states.get(entity_id)
                 if state and state.state not in MISSING and state.attributes.get("supported_features", 0) & 1:
                     try:
-                        value = bounded(attrs.get("ms_temperature", profile["comfort"] if active else profile["eco"]), state.attributes, "min_temp", "max_temp")
+                        value = bounded(setpoint, state.attributes, "min_temp", "max_temp")
                         if state.attributes.get("temperature") != value:
                             await self.hass.services.async_call("climate", "set_temperature", {"entity_id":entity_id, "temperature":value}, blocking=True)
                     except (HomeAssistantError, ValueError, TypeError, KeyError) as exc:
@@ -182,7 +182,6 @@ class Controller:
             target = self.hass.states.get(eid) if eid else None
             if target and target.state not in MISSING:
                 try:
-                    option = attrs.get("ms_priority")
                     if option not in target.attributes.get("options", []):
                         option = profile["priority"]
                     value = priority_value(target, option)

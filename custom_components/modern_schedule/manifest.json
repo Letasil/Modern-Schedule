@@ -8,6 +8,7 @@
   "dependencies": [
     "frontend",
     "http",
+    "input_select",
     "panel_custom",
     "schedule",
     "websocket_api"

@@ -2,7 +2,7 @@ import { LitElement, html, nothing } from "lit";
 import type { Hass, HeatingTarget } from "./native";
 import { area } from "./area";
 import "./editor";
-import { Help, helpText, type HelpKey } from "./help";
+import { Help, helpText, priorityExample, priorityHelp, type HelpKey } from "./help";
 import { adjustTemperature, formatTemperature, readTemperature, temperatureStep } from "./temperature";
 import {
   days,
@@ -26,9 +26,27 @@ const labels = {
     save: "Speichern",
     assign: "Zuordnen",
     priority: "Priorität",
+    prioritySource: "Prioritätenliste",
+    choosePriority: "Priorität auswählen",
+    addPriority: "Priorität anlegen",
+    newOption: "Neue Option",
+    firstOption: "Erste Option der Liste",
+    name: "Name",
+    managedInYaml: "Diese Prioritätenliste wird in der Home-Assistant-Konfiguration verwaltet. Öffne die Hilfe für ein Beispiel.",
+    duplicateOption: "Diese Priorität ist bereits in der Liste vorhanden.",
+    missingOption: "Gib eine Priorität ein.",
+    missingName: "Gib einen Namen ein.",
     week: "Woche",
-    own: "Eigene Temperatur",
+    temperatureProfile: "Temperaturprofil",
+    temperature: "Temperatur",
+    customTemperature: "Temperatur überschreiben",
+    roomComfort: "Komfort je Raum",
+    fromRoom: "Je Raum",
+    noPriority: "Für eine eigene Priorität lege unter Profile eine Prioritätenliste an oder prüfe die Zuordnungen dieses Zeitplans.",
+    notAvailable: "nicht verfügbar",
+    addPreset: "Profil anlegen",
     inherit: "Wie im Raum",
+    vacationInherit: "Wie im Zeitplan",
     vacation: "Urlaub",
     holiday: "Feiertag",
     holidayInverted: "Feiertagssignal umkehren",
@@ -57,9 +75,27 @@ const labels = {
     save: "Save",
     assign: "Assign",
     priority: "Priority",
+    prioritySource: "Priority list",
+    choosePriority: "Select priority",
+    addPriority: "Add priority",
+    newOption: "New option",
+    firstOption: "First option in the list",
+    name: "Name",
+    managedInYaml: "This priority list is managed in the Home Assistant configuration. Open Help for an example.",
+    duplicateOption: "This priority is already in the list.",
+    missingOption: "Enter a priority.",
+    missingName: "Enter a name.",
     week: "Week",
-    own: "Custom temperature",
+    temperatureProfile: "Temperature profile",
+    temperature: "Temperature",
+    customTemperature: "Override temperature",
+    roomComfort: "Room comfort temperature",
+    fromRoom: "Per room",
+    noPriority: "To set a priority, add a priority list under Profiles or check the assignments for this schedule.",
+    notAvailable: "unavailable",
+    addPreset: "Add profile",
     inherit: "Room default",
+    vacationInherit: "Use scheduled priority",
     vacation: "Vacation",
     holiday: "Holiday",
     holidayInverted: "Invert holiday signal",
@@ -134,7 +170,10 @@ class Schedule extends LitElement {
     return 10;
   }
   get t() {
-    return this.hass.language?.startsWith("en") ? labels.en : labels.de;
+    return labels[this.language];
+  }
+  get language() {
+    return this.hass.language?.startsWith("en") ? "en" : "de";
   }
   get unit() {
     return this.hass.config.unit_system.temperature;
@@ -156,12 +195,25 @@ class Schedule extends LitElement {
   }
   button(key: HelpKey, label: string, action: () => unknown, accessible = label) {
     return html`<button type="button" data-help=${this.tip(key)} aria-description=${this.tip(key)}
-      aria-label=${accessible} @click=${action}>${label}</button>`;
+      aria-label=${accessible} ?data-help-close=${key === "cancel"} @click=${action}>${label}</button>`;
   }
-  helpButton() {
+  helpButton(section: string) {
     return html`<button type="button" data-help-toggle data-help=${this.tip("help")}
-      aria-description=${this.tip("help")} aria-pressed=${!!this.help?.enabled}
+      aria-description=${this.tip("help")} aria-expanded=${!!this.help?.enabled} aria-controls=${section}
       @click=${() => { if(this.help) this.help.enabled = !this.help.enabled; this.help?.hide(); this.requestUpdate(); }}>${this.t.help}</button>`;
+  }
+  helpContent(section: string, kind?: string) {
+    const helpKeys: Record<string, HelpKey> = {
+      assign: "assign", block: "profile", copy: "copy", days: "days", legacy: "unlinkLegacy", new: "new",
+      preset: this.draft?.key ? "editPreset" : "addPreset", remove: "removePlan", rename: "rename", savedTargets: "savedTargets",
+    };
+    const key = kind ? helpKeys[kind] : this.mode === "week" ? "week" : this.mode === "profiles" ? "profiles" : "rooms";
+    return html`<section class="help-content" id=${section} aria-label=${this.t.help}
+      ?hidden=${!this.help?.enabled || Boolean(kind) !== Boolean(this.draft)}>
+      <p>${this.tip(kind === "priority" ? "addPriority" : key || "help")}</p>
+      ${kind === "priority" ? html`<pre>${priorityExample}</pre><ul>${priorityHelp[this.language].map((line) => html`<li>${line}</li>`)}</ul>` : nothing}
+      <p>${this.tip("helpControls")}</p>
+    </section>`;
   }
   tooltip() {
     return html`<div class="tooltip" popover="manual" role="tooltip" hidden></div>`;
@@ -282,6 +334,7 @@ class Schedule extends LitElement {
   }
   show(kind: string, values: Data = {}) {
     this.help?.hide();
+    if (this.help) this.help.enabled = false;
     this.error = "";
     this.draft = { kind, ...structuredClone(values) };
     this.updateComplete.then(() => {
@@ -289,14 +342,15 @@ class Schedule extends LitElement {
       if (dialog && !dialog.open) dialog.showModal();
     });
   }
-  field(key: string, label: string, type = "text", required = true) {
+  field(key: string, label: string, type = "text", placeholder = "") {
     const d = this.draft!;
     if (type === "number") return this.temperatureField(key, label);
     const hint = this.tip(key === "value" ? "value" : "name");
     return html`<label
       >${label}<input
         type=${type}
-        ?required=${required}
+        required
+        placeholder=${placeholder || nothing}
         data-help=${hint}
         aria-description=${hint}
         .value=${String(d[key] ?? "")}
@@ -365,10 +419,14 @@ class Schedule extends LitElement {
       </select></label
     >`;
   }
-  priority(id: string) {
+  priority(id: string): [string, string][] {
     return (this.hass.states[id]?.attributes.options || []).map(
       (v: string) => [v, v] as [string, string],
     );
+  }
+  prioritySources(): [string, string][] {
+    return Object.keys(this.hass.states).filter((id) => id.startsWith("input_select.") && this.priority(id).length)
+      .map((id) => [id, this.hass.states[id].attributes.friendly_name || id.split(".")[1].replaceAll("_", " ")]);
   }
   status(id: string) {
     const p = this.rooms[id],
@@ -453,6 +511,7 @@ class Schedule extends LitElement {
                   options.length
                     ? html`<label
                         >${this.t.priority}<select
+                          aria-label=${this.t.priority}
                           data-help=${this.tip("priority")} aria-description=${this.tip("priority")}
                           @change=${(e: any) => this.run(() => this.configure(id, { ...p, priority: e.target.value }))}
                         >
@@ -568,11 +627,16 @@ class Schedule extends LitElement {
         )
           throw Error("Profil noch in Verwendung");
         delete next[d.key];
-      } else
-        next[d.key || crypto.randomUUID()] = {
-          name: d.name.trim(),
+      } else {
+        const name = d.name.trim();
+        if (!name) throw Error(this.t.missingName);
+        const key = d.key || Array.from(crypto.getRandomValues(new Uint32Array(4)),
+          (word) => word.toString(16).padStart(8, "0")).join("");
+        next[key] = {
+          name,
           temperature: readTemperature(d.temperature),
         };
+      }
       await this.ws("modern_schedule/settings", {
         presets: next,
         previous: this.presets,
@@ -582,10 +646,12 @@ class Schedule extends LitElement {
     }
     if (d.kind === "priority") {
       const value = d.value.trim();
-      if (!value) throw Error("Option fehlt");
+      if (!value) throw Error(this.t.missingOption);
       if (!d.eid) {
+        const name = d.name.trim();
+        if (!name) throw Error(this.t.missingName);
         await this.ws("input_select/create", {
-          name: d.name.trim(),
+          name,
           options: [value],
         });
         return;
@@ -596,12 +662,13 @@ class Schedule extends LitElement {
       const item = (await this.ws("input_select/list")).find(
         (x: Data) => x.id === registry.unique_id,
       );
-      if (!item) throw Error("Dieser Helfer wird in YAML verwaltet.");
+      if (!item) throw Error(this.t.managedInYaml);
+      if (item.options.includes(value)) throw Error(this.t.duplicateOption);
       const { id, ...data } = item;
       await this.ws("input_select/update", {
         ...data,
         input_select_id: id,
-        options: [...new Set([...item.options, value])],
+        options: [...item.options, value],
       });
       return;
     }
@@ -646,22 +713,21 @@ class Schedule extends LitElement {
     if (d.kind === "block") {
       const blocks = plan[d.day] || [],
         data = { ...blocks[d.index]?.data };
-      delete data.ms_temperature;
-      delete data.ms_profile;
-      if (d.profile === "own") {
+      if (d.remove) return this.updatePlan(plan, { [d.day]: changeDay(blocks, d.index, null) });
+      if (d.profile) data.ms_profile = d.profile;
+      else delete data.ms_profile;
+      if (d.customTemperature) {
         const value = readTemperature(d.temperature);
         const ids = this.effectiveProfiles().filter(([, p]) => p.helper === plan.id).map(([id]) => id);
         const [min, max] = this.limits(ids);
         if (value < min || value > max) throw Error("Temperatur außerhalb der Gerätegrenzen / Temperature outside target limits");
         data.ms_temperature = value;
-      } else if (d.profile) data.ms_profile = d.profile;
-      if (this.sharedPriorities().length) {
-        if (d.priority) data.ms_priority = d.priority;
-        else delete data.ms_priority;
-      }
+      } else delete data.ms_temperature;
+      if (d.priority) data.ms_priority = d.priority;
+      else delete data.ms_priority;
       const b = { from: d.from, to: d.to, data };
       await this.updatePlan(plan, {
-        [d.day]: changeDay(blocks, d.index, d.remove ? null : b),
+        [d.day]: changeDay(blocks, d.index, b),
       });
     }
   }
@@ -670,11 +736,13 @@ class Schedule extends LitElement {
       .filter(([, p]) => p.helper === this.active)
       .map(([, p]) => this.priority(p.priority_entity))
       .filter((v) => v.length);
-    return (
-      opts[0]?.filter(([v]: string[]) =>
-        opts.every((list) => list.some(([x]: string[]) => x === v)),
-      ) || []
-    );
+    if (!opts.length) return [...new Map(this.prioritySources().flatMap(([id]) => this.priority(id)))];
+    return opts[0].filter(([v]: string[]) => opts.every((list) => list.some(([x]: string[]) => x === v)));
+  }
+  inheritedTemperature(profile: string, planId: string): number | undefined {
+    if (profile) return this.presets[profile]?.temperature;
+    const values = new Set(this.effectiveProfiles().filter(([, p]) => p.helper === planId).map(([, p]) => p.comfort));
+    return values.size === 1 ? values.values().next().value : undefined;
   }
   edit(day: string, index: number, range?: number[]) {
     const plan = this.plan!,
@@ -686,8 +754,9 @@ class Schedule extends LitElement {
       index,
       from: range ? clock(range[0]) + ":00" : b?.from || "08:00:00",
       to: range ? clock(range[1]) + ":00" : b?.to || "09:00:00",
-      profile: data.ms_profile || (data.ms_temperature != null ? "own" : ""),
-      temperature: data.ms_temperature ?? (this.unit === "°F" ? 70 : 21),
+      profile: data.ms_profile || "",
+      customTemperature: data.ms_temperature != null,
+      temperature: data.ms_temperature,
       priority: data.ms_priority || "",
     });
   }
@@ -716,8 +785,8 @@ class Schedule extends LitElement {
           <div class="pair">
             ${this.field("comfort", "Komfort · " + this.unit, "number")}${this.field("eco", "Eco · " + this.unit, "number")}
           </div>
-          ${sensors(/^input_select\./).length ? this.select("priority_entity", "Input Select", sensors(/^input_select\./), t.none) : nothing}
-          ${this.priority(d.priority_entity).length ? this.select("priority", t.priority, this.priority(d.priority_entity), "Erste Option") : nothing}
+          ${this.prioritySources().length ? this.select("priority_entity", t.prioritySource, this.prioritySources(), t.none) : nothing}
+          ${this.priority(d.priority_entity).length ? this.select("priority", t.priority, this.priority(d.priority_entity), t.firstOption) : nothing}
           ${["holiday", "vacation"].map((k) => {
             const list = sensors(
               k === "holiday"
@@ -734,7 +803,7 @@ class Schedule extends LitElement {
                 ${d[k] ? this.select(k + "_profile", "Profil", presets, "Profil auswählen") : nothing}`
               : nothing;
           })}
-          ${d.vacation && this.priority(d.priority_entity).length ? this.select("vacation_priority", t.vacation + " · " + t.priority, this.priority(d.priority_entity), t.inherit) : nothing}
+          ${d.vacation && this.priority(d.priority_entity).length ? this.select("vacation_priority", t.vacation + " · " + t.priority, this.priority(d.priority_entity), t.vacationInherit) : nothing}
           <label
             >Kategorie der Automation<input
               list="categories"
@@ -770,12 +839,31 @@ class Schedule extends LitElement {
             .map((v) => [v, v.slice(0, 5)] as [string, string]);
         };
         const priorities = this.sharedPriorities();
+        if (d.priority && !priorities.some(([value]) => value === d.priority)) {
+          priorities.push([d.priority, `${d.priority} (${t.notAvailable})`]);
+        }
+        if (d.profile && !presets.some(([value]) => value === d.profile)) {
+          presets.push([d.profile, `(${t.notAvailable})`]);
+        }
+        const inherited = this.inheritedTemperature(d.profile, d.plan.id);
+        const temperatureLabel = t.temperature + " · " + this.unit;
         return html`<div class="pair">
             ${this.select("from", "Von", times("from"))}${this.select("to", "Bis", times("to"))}
           </div>
-          ${this.select("profile", "Temperaturprofil", [["own", t.own], ...presets], "Komfort · Raum")}
-          ${d.profile === "own" ? this.field("temperature", t.own + " · " + this.unit, "number") : nothing}
-          ${priorities.length ? this.select("priority", t.priority, priorities, t.inherit) : nothing}
+          ${this.select("profile", t.temperatureProfile, presets, t.roomComfort)}
+          <label class="check"><input type="checkbox" .checked=${d.customTemperature}
+            data-help=${this.tip("customTemperature")} aria-description=${this.tip("customTemperature")}
+            @change=${(event: Event) => {
+              d.customTemperature = (event.target as HTMLInputElement).checked;
+              if (d.customTemperature) d.temperature ??= inherited ?? (this.unit === "°F" ? 70 : 21);
+              this.requestUpdate();
+            }} />${t.customTemperature}</label>
+          ${d.customTemperature ? this.field("temperature", temperatureLabel, "number")
+            : html`<label>${temperatureLabel}<input type="text" readonly
+                data-help=${this.tip("inheritedTemperature")} aria-description=${this.tip("inheritedTemperature")}
+                .value=${inherited == null ? t.fromRoom : this.format(inherited)} /></label>`}
+          ${this.select("priority", t.priority, priorities, t.inherit)}
+          ${!priorities.length ? html`<p>${t.noPriority}</p>` : nothing}
           ${
             d.index >= 0
               ? this.button("removeBlock", t.remove, () => {
@@ -799,9 +887,9 @@ class Schedule extends LitElement {
           ${days.map((k, i) => html`<label class="check"><input type="checkbox" data-help=${this.tip("day")} aria-description=${this.tip("day")} .checked=${d.targets.includes(k)} @change=${(e: any) => (d.targets = e.target.checked ? [...d.targets, k] : d.targets.filter((x: string) => x !== k))} />${names[i]}</label>`)}
           <p>Die gewählten Tage werden ersetzt.</p>`;
       case "priority":
-        return html`${this.select("eid", "Input Select", sensors(/^input_select\./), "Neuen Helfer erstellen")}${!d.eid ? this.field("name", "Name") : nothing}${this.field("value", "Neue Option")}`;
+        return html`${this.select("eid", t.choosePriority, this.prioritySources(), t.addPriority)}${!d.eid ? this.field("name", t.name) : nothing}${this.field("value", t.newOption, "text", "Standard")}`;
       case "preset":
-        return html`${this.field("name", "Name")}${this.field("temperature", "Temperatur · " + this.unit, "number")}${
+        return html`${this.field("name", t.name)}${this.field("temperature", t.temperature + " · " + this.unit, "number")}${
           d.key
             ? this.button("removePreset", t.remove, () => {
                 d.remove = true;
@@ -829,6 +917,7 @@ class Schedule extends LitElement {
     return Math.max(0, Math.min(1440, Math.round(((x - box.left) / box.width) * 96) * 15));
   }
   trackClick(e: MouseEvent, day: string) {
+    if (this.help?.enabled) return;
     if (this.finishDrag) {
       this.finishDrag();
       return;
@@ -840,7 +929,7 @@ class Schedule extends LitElement {
       block ? undefined : dragRange("new", 0, 0, start, start));
   }
   drag(e: PointerEvent, day: string) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || this.help?.enabled) return;
     const track = e.currentTarget as HTMLElement,
       block = (e.target as HTMLElement).closest<HTMLElement>(".block"),
       index = block ? Number(block.dataset.index) : -1;
@@ -913,24 +1002,19 @@ class Schedule extends LitElement {
                 const a = minutes(b.from),
                   z = minutes(b.to),
                   d = b.data || {},
-                  label =
-                    (this.presets[d.ms_profile]?.name ??
-                      (d.ms_temperature != null
-                        ? this.format(d.ms_temperature) + " " + this.unit
-                        : "Komfort")) +
-                    (d.ms_priority && this.sharedPriorities().length
-                      ? " · " + d.ms_priority
-                      : "");
+                  temperature = d.ms_temperature != null ? this.format(d.ms_temperature) + " " + this.unit : "",
+                  profile = this.presets[d.ms_profile]?.name ?? (temperature ? "" : "Komfort"),
+                  text = [profile, temperature, d.ms_priority].filter(Boolean).join(" · ");
                 return html`<button
                   class="block"
                   type="button"
                   data-index=${j}
                   style=${"left:" + a / 14.4 + "%;width:" + (z - a) / 14.4 + "%"}
-                  aria-label=${clock(a) + "–" + clock(z) + " · " + label}
-                  data-help=${clock(a) + "–" + clock(z) + " · " + label + ". " + this.tip("block")}
+                  aria-label=${clock(a) + "–" + clock(z) + " · " + text}
+                  data-help=${clock(a) + "–" + clock(z) + " · " + text + ". " + this.tip("block")}
                   aria-description=${this.tip("block")}
                 >
-                  ${label}
+                  ${text}
                 </button>`;
               })}
             </div>
@@ -955,8 +1039,8 @@ class Schedule extends LitElement {
             assign: this.room(d.id || ""),
             block: names[days.indexOf(d.day)],
             days: "Tage kopieren",
-            preset: "Temperaturprofil",
-            priority: "Option anlegen",
+            preset: t.temperatureProfile,
+            priority: t.addPriority,
             new: t.new,
             copy: t.copy,
             rename: t.rename,
@@ -974,9 +1058,10 @@ class Schedule extends LitElement {
         ><main>
           <header>
             <span>Modern-Schedule</span
-            ><div class="header-actions">${this.helpButton()}
+            ><div class="header-actions">${this.helpButton("card-help")}
               ${this.localName === "modern-schedule-panel" ? this.button("menu", "☰", () => this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })), this.tip("menu")) : nothing}</div>
           </header>
+          ${this.helpContent("card-help")}
           <fieldset class="shell" ?disabled=${this.busy}>
             <label
               >${t.plan}<select
@@ -1021,7 +1106,7 @@ class Schedule extends LitElement {
                 : this.mode === "week"
                   ? this.week()
                   : html`<div class="actions">
-                        ${this.button("addPreset", "Profil anlegen", () => this.show("preset", { name: "", temperature: this.unit === "°F" ? 70 : 21 }))}${this.button("addPriority", "Input Select +", () => this.show("priority", { name: "Heizpriorität", eid: "", value: "" }))}
+                        ${this.button("addPreset", t.addPreset, () => this.show("preset", { name: "", temperature: this.unit === "°F" ? 70 : 21 }))}${this.button("addPriority", t.addPriority, () => this.show("priority", { name: "", eid: "", value: "" }))}
                       </div>
                       <div class="rooms">
                         ${Object.entries(this.presets).map(([key, v]) => this.button("editPreset", v.name + " · " + this.format(v.temperature) + " " + this.unit, () => this.show("preset", { key, ...v })))}
@@ -1032,7 +1117,7 @@ class Schedule extends LitElement {
           ${this.tooltip()}
           <dialog
             @cancel=${() => (this.draft = null)}
-            @close=${() => { this.help?.hide(); this.draft = null; }}
+            @close=${() => { this.help?.hide(); if (this.help) this.help.enabled = false; this.draft = null; }}
           >
             ${
               d
@@ -1044,8 +1129,9 @@ class Schedule extends LitElement {
                   >
                     <div class="title">
                       <h2>${title}</h2>
-                      <div class="header-actions">${this.helpButton()}${this.button("cancel", "×", () => (this.draft = null), this.tip("cancel"))}</div>
+                      <div class="header-actions">${this.helpButton("dialog-help")}${this.button("cancel", "×", () => (this.draft = null), this.tip("cancel"))}</div>
                     </div>
+                    ${this.helpContent("dialog-help", d.kind)}
                     ${this.dialogBody(d)}
                     <p role="alert">${this.error}</p>
                     ${d.kind === "savedTargets" ? nothing : html`<footer>

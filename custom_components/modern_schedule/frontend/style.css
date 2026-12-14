@@ -454,7 +454,27 @@ dialog {
   pointer-events: none;
   white-space: normal;
 }
-[data-help-toggle][aria-pressed="true"] {
+.help-content {
+  border: 1px solid var(--divider-color, #8886);
+  border-radius: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.9rem;
+}
+.help-content p {
+  margin: 0.3rem 0;
+}
+.help-content pre {
+  margin: 0.5rem 0;
+  padding: 0.65rem;
+  border-radius: 0.35rem;
+  background: var(--secondary-background-color, #8882);
+  overflow: auto;
+}
+.help-content ul {
+  margin: 0.5rem 0;
+  padding-inline-start: 1.25rem;
+}
+[data-help-toggle][aria-expanded="true"] {
   outline: 2px solid var(--heat);
 }
 .visual-editor {

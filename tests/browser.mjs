@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
+import { networkInterfaces } from "node:os";
 import { resolve, extname, sep } from "node:path";
-import { chromium, webkit, devices } from "playwright";
+import { chromium, firefox, webkit, devices } from "playwright";
 
 const root = resolve(".");
 const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
@@ -22,10 +23,14 @@ const server = createServer(async (req, res) => {
     res.end();
   }
 });
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-const url = `http://127.0.0.1:${server.address().port}/tests/dashboard.html?groups=1&legacy=1`;
+const localAddress = Object.values(networkInterfaces()).flat().find((address) => address.family === "IPv4" && !address.internal)?.address;
+assert.ok(localAddress, "The HTTP regression check requires a non-loopback local address");
+await new Promise((resolve) => server.listen(0, localAddress, resolve));
+const url = `http://${localAddress}:${server.address().port}/tests/dashboard.html?groups=1&legacy=1`;
+const browserEnv = { ...process.env };
+for (const name of ["NO_PROXY", "no_proxy"]) browserEnv[name] = [browserEnv[name], localAddress].filter(Boolean).join(",");
 
-async function check(browser, profile) {
+async function check(browser, profile, engine) {
   const context = await browser.newContext(devices[profile]);
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
@@ -33,6 +38,8 @@ async function check(browser, profile) {
   const click = (element) => touch ? element.tap() : element.click();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+  page.on("response", (response) => { if (!response.ok()) errors.push(`${response.status()} ${response.url()}`); });
   const card = page.locator("modern-schedule");
   const dialog = card.locator("dialog");
   const byButton = (text, host = card) => host.getByRole("button", { name: text, exact: true });
@@ -43,12 +50,22 @@ async function check(browser, profile) {
     await formDone();
   };
   const tooltip = () => card.locator(".tooltip:visible");
-  const read = (expression) => page.evaluate(expression);
+  const read = (expression, arg) => page.evaluate(expression, arg);
   const allHaveHelp = (host) => host.locator("button:visible,input:visible,select:visible").evaluateAll(
     (controls) => controls.every((el) => el.dataset.help && el.getAttribute("aria-description")),
   );
+  const checkHelp = async (host, expected) => {
+    const help = byButton("Hilfe", host);
+    await click(help);
+    assert.match(await host.locator(".help-content:visible").innerText(), expected);
+    assert.equal(await help.getAttribute("aria-expanded"), "true");
+    await click(help);
+    assert.equal(await host.locator(".help-content:visible").count(), 0);
+  };
   try {
     await page.goto(url);
+    assert.equal(await read(() => window.isSecureContext), false);
+    assert.equal(await read(() => typeof crypto.randomUUID), "undefined");
     const group = card.locator("article").filter({ hasText: "Heizgruppe Büro" });
     await group.waitFor();
     assert.equal(await card.locator(".device").count(), 3);
@@ -61,6 +78,7 @@ async function check(browser, profile) {
     assert.ok(await allHaveHelp(card));
     await clickButton("Ausgeblendete Zuordnungen");
     assert.ok(await allHaveHelp(dialog));
+    await checkHelp(dialog, /ausgeblendeten Entitäten/);
     await clickButton("Wohnzimmer Override · climate.wohnzimmer_override", dialog);
     assert.equal(await dialog.getByLabel("Komfort · °C", { exact: true }).inputValue(), "21,0");
     await dialog.getByLabel("Komfort · °C", { exact: true }).fill("21,5");
@@ -69,6 +87,7 @@ async function check(browser, profile) {
     assert.doesNotMatch(await card.locator(".rooms").innerText(), /Wohnzimmer/);
     if (touch) {
       await clickButton("Hilfe");
+      assert.match(await card.locator(".help-content:visible").innerText(), /Thermostate und Heizgruppen/);
       await clickButton("Neu");
       assert.match(await tooltip().innerText(), /leeren Zeitplanhelfer/);
       assert.equal(await dialog.isVisible(), false);
@@ -80,11 +99,13 @@ async function check(browser, profile) {
       assert.match(await tooltip().innerText(), /leeren Zeitplanhelfer/);
       await page.keyboard.press("Escape");
       assert.equal(await tooltip().count(), 0);
+      await checkHelp(card, /Thermostate und Heizgruppen/);
     }
 
     await clickButton("Zuordnen", group);
     assert.match(await dialog.innerText(), /gesamte Heizgruppe/);
     assert.ok(await allHaveHelp(dialog));
+    await checkHelp(dialog, /Standardtemperaturen/);
     const comfort = dialog.getByLabel("Komfort · °C", { exact: true });
     const eco = dialog.getByLabel("Eco · °C", { exact: true });
     assert.equal(await comfort.inputValue(), "22,0");
@@ -94,6 +115,10 @@ async function check(browser, profile) {
     await dialog.getByLabel("Feiertag", { exact: true }).selectOption("binary_sensor.arbeitstag");
     await click(dialog.getByRole("checkbox", { name: "Feiertagssignal umkehren", exact: true }));
     await dialog.getByLabel("Profil", { exact: true }).selectOption("night");
+    const prioritySource = dialog.getByLabel("Prioritätenliste", { exact: true });
+    assert.doesNotMatch(await prioritySource.innerText(), /input[_ ]select/i);
+    await prioritySource.selectOption("input_select.buero");
+    await dialog.getByLabel("Priorität", { exact: true }).selectOption("Standard");
     await submit();
     const saved = await read(() => fixture.rooms["climate.heizgruppe_buero"]);
     assert.equal(saved.helper, "buero");
@@ -101,6 +126,9 @@ async function check(browser, profile) {
     assert.equal(saved.eco, 18.5);
     assert.equal(saved.holiday_inverted, true);
     assert.equal(saved.holiday, "binary_sensor.arbeitstag");
+    assert.equal(saved.priority, "Standard");
+    await group.getByLabel("Priorität", { exact: true }).selectOption("Frostschutz");
+    await page.waitForFunction(() => fixture.rooms["climate.heizgruppe_buero"].priority === "Frostschutz");
     assert.match(await group.innerText(), /Nacht/);
     assert.ok(await read(() => fixture.rooms["climate.buero"]));
     assert.ok(await read(() => Object.keys(fixture.automations).some((key) => key.endsWith("/modern_schedule_heizgruppe_buero"))));
@@ -114,20 +142,45 @@ async function check(browser, profile) {
     assert.ok(await read(() => Object.keys(fixture.automations).some((key) => key.endsWith("/modern_schedule_group.flur"))));
 
     await clickButton("Neu");
+    await checkHelp(dialog, /leeren Zeitplanhelfer/);
     await dialog.getByLabel("Name", { exact: true }).fill("Dezimalplan");
     await submit();
     const week = card.locator(".week");
     await week.waitFor();
     const monday = week.locator(".row").first();
     await click(monday.getByRole("button", { name: /Montag/ }));
-    await dialog.getByLabel("Temperaturprofil", { exact: true }).selectOption("own");
-    const custom = dialog.getByLabel("Eigene Temperatur · °C", { exact: true });
+    assert.ok(await allHaveHelp(dialog));
+    await checkHelp(dialog, /Priorität und ein eigener Sollwert/);
+    const profileSelect = dialog.getByLabel("Temperaturprofil", { exact: true });
+    const prioritySelect = dialog.getByLabel("Priorität", { exact: true });
+    const override = dialog.getByRole("checkbox", { name: "Temperatur überschreiben" });
+    const custom = dialog.getByLabel("Temperatur · °C", { exact: true });
+    await profileSelect.selectOption("comfort");
+    assert.equal(await custom.inputValue(), "22,0");
+    await prioritySelect.selectOption("Standard");
+    await click(override);
     await custom.fill("21,5");
     await submit();
-    assert.match(await monday.innerText(), /21,5 °C/);
-    assert.equal(await read(() => fixture.helpers.find((item) => item.name === "Dezimalplan").monday[0].data.ms_temperature), 21.5);
+    assert.match(await monday.innerText(), /Komfort · 21,5 °C · Standard/);
+    const blockData = () => read(() => fixture.helpers.find((item) => item.name === "Dezimalplan").monday[0].data);
+    assert.deepEqual(await blockData(), { ms_profile: "comfort", ms_temperature: 21.5, ms_priority: "Standard" });
     await click(monday.locator(".block"));
     assert.equal(await custom.inputValue(), "21,5");
+    assert.equal(await profileSelect.inputValue(), "comfort");
+    await prioritySelect.selectOption("Frostschutz");
+    await profileSelect.selectOption("night");
+    assert.equal(await prioritySelect.inputValue(), "Frostschutz");
+    assert.equal(await custom.inputValue(), "21,5");
+    await profileSelect.selectOption("comfort");
+    await submit();
+    assert.deepEqual(await blockData(), { ms_profile: "comfort", ms_temperature: 21.5, ms_priority: "Frostschutz" });
+    await click(monday.locator(".block"));
+    await click(override);
+    assert.equal(await custom.inputValue(), "22,0");
+    await submit();
+    assert.deepEqual(await blockData(), { ms_profile: "comfort", ms_priority: "Frostschutz" });
+    await click(monday.locator(".block"));
+    await click(override);
     await dialog.getByRole("slider").fill("20.5");
     await submit();
     assert.match(await monday.innerText(), /20,5 °C/);
@@ -145,17 +198,21 @@ async function check(browser, profile) {
     }
 
     await clickButton("Tage kopieren");
+    await checkHelp(dialog, /ersetzt deren Inhalt/);
     await clickButton("Wochenende", dialog);
     await submit();
     assert.equal(await read(() => fixture.helpers.find((p) => p.name === "Dezimalplan").saturday[0].data.ms_temperature),20.5);
     await clickButton("Kopieren");
+    await checkHelp(dialog, /allen Zeitblöcken/);
     await dialog.getByLabel("Name", { exact: true }).fill("Dezimalkopie");
     await submit();
     assert.equal(await read(() => fixture.helpers.find((p) => p.name === "Dezimalkopie").monday[0].data.ms_temperature),20.5);
     await clickButton("Umbenennen");
+    await checkHelp(dialog, /Ändert den Namen/);
     await dialog.getByLabel("Name", { exact: true }).fill("Kopie umbenannt");
     await submit();
     await clickButton("Löschen");
+    await checkHelp(dialog, /Löscht den Zeitplan/);
     await submit("Löschen");
     assert.equal(await read(() => fixture.helpers.some((p) => p.name === "Kopie umbenannt")),false);
     await card.locator(".plans").selectOption(await read(() => fixture.helpers.find((p) => p.name === "Dezimalplan").id));
@@ -166,25 +223,58 @@ async function check(browser, profile) {
 
     await clickButton("Profile");
     await clickButton("Profil anlegen");
+    await checkHelp(dialog, /wiederverwendbares Temperaturprofil/);
     await dialog.getByLabel("Name", { exact: true }).fill("Genau");
     await dialog.getByLabel("Temperatur · °C", { exact: true }).fill("19,7");
     await submit();
     await byButton("Genau · 19,7 °C").waitFor();
     assert.equal(await read(() => Object.values(fixture.presets).find((p) => p.name === "Genau").temperature),19.7);
+    const presetId = await read(() => Object.keys(fixture.presets).find((key) => fixture.presets[key].name === "Genau"));
+    await clickButton("Profil anlegen");
+    await dialog.getByLabel("Name", { exact: true }).fill("Zweites Profil");
+    await submit();
+    await byButton("Zweites Profil · 21,0 °C").waitFor();
     await clickButton("Genau · 19,7 °C");
     assert.equal(await dialog.getByLabel("Temperatur · °C", { exact: true }).inputValue(),"19,7");
+    await checkHelp(dialog, /Bearbeitet den Namen und Sollwert/);
+    await dialog.getByLabel("Name", { exact: true }).fill("Genau bearbeitet");
+    await dialog.getByLabel("Temperatur · °C", { exact: true }).fill("20,2");
+    await submit();
+    assert.deepEqual(await read((id) => fixture.presets[id], presetId), { name: "Genau bearbeitet", temperature: 20.2 });
+    await clickButton("Genau bearbeitet · 20,2 °C");
     await clickButton("Löschen", dialog);
     await formDone();
-    assert.equal(await byButton("Genau · 19,7 °C").count(),0);
-    await clickButton("Input Select +");
+    assert.equal(await byButton("Genau bearbeitet · 20,2 °C").count(),0);
+    assert.equal(await byButton("Zweites Profil · 21,0 °C").count(),1);
+    await clickButton("Nacht · 19,0 °C");
+    await clickButton("Löschen", dialog);
+    await dialog.getByText("Profil noch in Verwendung", { exact: true }).waitFor();
+    await click(dialog.getByRole("button", { name: /Schließt den Dialog/ }));
+    await formDone();
+    await clickButton("Priorität anlegen");
+    assert.ok(await allHaveHelp(dialog));
+    assert.doesNotMatch(await dialog.innerText(), /input[_ -]select|wie muss/i);
+    assert.equal(await dialog.getByLabel("Neue Option", { exact: true }).inputValue(), "");
+    assert.equal(await dialog.getByLabel("Neue Option", { exact: true }).getAttribute("placeholder"), "Standard");
+    await clickButton("Hilfe", dialog);
+    assert.match(await dialog.locator("pre").innerText(), /input_select:\s+heizprofil:[\s\S]+Standard[\s\S]+Homeoffice[\s\S]+Urlaub[\s\S]+Gäste/);
+    assert.match(await dialog.locator("ul").innerText(), /exakt übereinstimmen[\s\S]+doppelte Werte[\s\S]+Sonderzeichen[\s\S]+neu/);
+    await clickButton("Hilfe", dialog);
     await dialog.getByLabel("Name", { exact: true }).fill("QA Priority");
     await dialog.getByLabel("Neue Option", { exact: true }).fill("Leise");
     await submit();
-    await clickButton("Input Select +");
-    await dialog.getByLabel("Input Select", { exact: true }).selectOption("input_select.qa_priority");
+    await clickButton("Priorität anlegen");
+    await dialog.getByLabel("Priorität auswählen", { exact: true }).selectOption("input_select.qa_priority");
     await dialog.getByLabel("Neue Option", { exact: true }).fill("Komfort");
     await submit();
     assert.deepEqual(await read(() => fixture.states["input_select.qa_priority"].attributes.options), ["Leise", "Komfort"]);
+    await clickButton("Priorität anlegen");
+    await dialog.getByLabel("Priorität auswählen", { exact: true }).selectOption("input_select.qa_priority");
+    await dialog.getByLabel("Neue Option", { exact: true }).fill("Komfort");
+    await clickButton("Speichern", dialog);
+    await dialog.getByText("Diese Priorität ist bereits in der Liste vorhanden.", { exact: true }).waitFor();
+    await click(dialog.getByRole("button", { name: /Schließt den Dialog/ }));
+    await formDone();
 
     await read(() => {
       const editor=fixture.card.constructor.getConfigElement();
@@ -202,13 +292,14 @@ async function check(browser, profile) {
     assert.equal(await read(() => window.savedConfig.legacy_option),"kept");
     assert.match(await week.locator("h2").innerText(),/Empfang/);
     assert.ok(await allHaveHelp(editor));
+    await checkHelp(editor, /vorausgewählt/);
     const dark = await card.locator("ha-card").evaluate((el) => getComputedStyle(el).backgroundColor);
     await read(() => document.body.classList.add("light"));
     const light = await card.locator("ha-card").evaluate((el) => getComputedStyle(el).backgroundColor);
     assert.notEqual(dark,light);
     assert.equal(await read(() => document.documentElement.scrollWidth <= innerWidth),true);
     assert.deepEqual(errors,[]);
-    console.log(`PASS: ${profile} · heating targets, CRUD, decimal setpoints, tooltips, theme and card editor`);
+    console.log(`PASS: ${engine} ${profile} · HTTP profile CRUD, independent settings, contextual help, schedules and card editor`);
   } catch (error) {
     console.error(`${profile}`, errors, await card.locator('[role="alert"]').allTextContents());
     throw error;
@@ -218,14 +309,17 @@ async function check(browser, profile) {
 }
 
 try {
-  const browsers = process.env.MS_ENGINE ? [process.env.MS_ENGINE] : ["chromium","webkit"];
+  const browsers = process.env.MS_ENGINE ? [process.env.MS_ENGINE] : ["chromium", "edge", "firefox", "webkit"];
   for (const engine of browsers) {
+    const chromiumArgs = ["--no-sandbox", `--proxy-bypass-list=${localAddress}`];
     const browser = engine === "chromium"
-      ? await chromium.launch({ executablePath: process.env.CHROME_BIN === "playwright" ? undefined : process.env.CHROME_BIN || "/usr/bin/google-chrome", args: ["--no-sandbox"] })
-      : await webkit.launch();
+      ? await chromium.launch({ executablePath: process.env.CHROME_BIN === "playwright" ? undefined : process.env.CHROME_BIN || "/usr/bin/google-chrome", args: chromiumArgs, env: browserEnv })
+      : engine === "edge" ? await chromium.launch({ executablePath: process.env.EDGE_BIN || "/usr/bin/microsoft-edge", args: chromiumArgs, env: browserEnv })
+      : engine === "firefox" ? await firefox.launch({ env: browserEnv }) : await webkit.launch({ env: browserEnv });
     try {
-      const profiles = engine === "chromium" ? ["Desktop Chrome", "Pixel 7", "Galaxy Tab S4"] : ["iPhone 16", "iPad (gen 7)"];
-      for (const profile of profiles) await check(browser, profile);
+      const profiles = engine === "chromium" ? ["Desktop Chrome", "Pixel 7", "Galaxy Tab S4"]
+        : engine === "webkit" ? ["iPhone 16", "iPad (gen 7)"] : [engine === "firefox" ? "Desktop Firefox" : "Desktop Edge"];
+      for (const profile of profiles) await check(browser, profile, engine);
     } finally { await browser.close(); }
   }
 } finally {

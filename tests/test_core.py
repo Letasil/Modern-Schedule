@@ -112,6 +112,10 @@ async def run(folder):
                     await hass.async_block_till_done()
                 await block({});state(22,"Normal")
                 await block({"ms_temperature":23.5,"ms_priority":"Hoch"});state(23.5,"Hoch")
+                await block({"ms_profile":"comfort","ms_temperature":21.5,"ms_priority":"Normal"});state(21.5,"Normal")
+                await block({"ms_profile":"comfort","ms_temperature":21.5,"ms_priority":"Hoch"});state(21.5,"Hoch")
+                await block({"ms_profile":"night","ms_temperature":21.5,"ms_priority":"Hoch"});state(21.5,"Hoch")
+                await block({"ms_profile":"night","ms_priority":"Hoch"});state(19,"Hoch")
                 await block({});state(22,"Normal")
                 await ws("modern_schedule/configure",False,climate=eid,profile=p,previous=None)
                 await ws("modern_schedule/configure",False,climate=eid,profile={**p,"priority":"Ungültig"},previous=p)
@@ -122,6 +126,19 @@ async def run(folder):
                 assert "night" in settings["presets"]
                 await ws("modern_schedule/settings",previous=settings["presets"],presets={**settings["presets"],"custom":{"name":"Test","temperature":20}})
                 await block({"ms_profile":"custom"});state(20,"Normal")
+                current = (await ws("modern_schedule/settings"))["presets"]
+                await ws("modern_schedule/settings",previous=current,presets={**current,"custom":{"name":"Test neu","temperature":20.5},"other":{"name":"Zweites Profil","temperature":19.7}})
+                state(20.5,"Normal")
+                current = (await ws("modern_schedule/settings"))["presets"]
+                assert current["custom"]["name"] == "Test neu"
+                assert current["other"]["temperature"] == 19.7
+                await ws("modern_schedule/settings",previous=current,presets={key: item for key, item in current.items() if key != "other"})
+                assert "other" not in (await ws("modern_schedule/settings"))["presets"]
+
+                created = await ws("input_select/create",name="Heizvorrang",options=["Standard", "Frostschutz"])
+                priority_id = created["id"]
+                await ws("input_select/update",input_select_id=priority_id,name="Heizvorrang",options=["Standard", "Frostschutz", "Gäste"])
+                assert next(item["options"] for item in await ws("input_select/list") if item["id"] == priority_id) == ["Standard", "Frostschutz", "Gäste"]
                 second="climate.lager"
                 thermostat(hass, entry, second, "shelly", "Shelly", "BLU TRV", area=area["area_id"])
                 assert set((await ws("modern_schedule/settings"))["targets"]) == {eid, second}
@@ -150,6 +167,11 @@ async def run(folder):
                     hass.states.async_set(sensor,value)
                     await hass.async_block_till_done();state(temp,priority)
                 assert (await ws("modern_schedule/profiles"))[eid]["holiday_inverted"] is True
+                await block({"ms_profile":"comfort","ms_temperature":23.5,"ms_priority":"Hoch"});state(23.5,"Hoch")
+                hass.states.async_set("binary_sensor.arbeitstag","off")
+                await hass.async_block_till_done();state(19,"Hoch")
+                hass.states.async_set("binary_sensor.arbeitstag","on")
+                await hass.async_block_till_done();state(23.5,"Hoch")
                 await ws("modern_schedule/configure",False,climate=eid,
                          profile={**inverted,"holiday_inverted":"false"},previous=inverted)
                 await ws("modern_schedule/configure",climate=second,profile=None,previous=other)
