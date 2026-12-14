@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0
+
+- Temperaturprofile lassen sich auch über lokale HTTP-Adressen erstellen, bearbeiten und speichern.
+- Zeitblöcke führen Temperaturprofil, optionalen eigenen Sollwert und Priorität als getrennte Einstellungen. Feiertags- und Urlaubsprofile können die Temperatur wechseln, während die geplante Priorität gilt. Eine separat eingestellte Urlaubspriorität hat weiterhin Vorrang.
+- **Priorität anlegen** bündelt das Anlegen von Prioritätenlisten und das Ergänzen ihrer Optionen. Die Dialoghilfe enthält das YAML-Beispiel und erklärt die Schreibweise und das Neuladen. Die Profilverknüpfung hat eine eigene Hilfe in der Profilansicht.
+- Die GitHub-Prüfung deckt Chrome, Edge, Firefox und emulierte Android-, iPhone- und iPad-Ansichten ab. Die README zeigt den aktualisierten Zeitblock-Editor. [Prüfmatrix](docs/testing.md)
+
 ## 1.4.0
 
 - Vorhandene Input-Select-Helfer lassen sich unter **Profile** einem oder mehreren Temperaturprofilen zuordnen. Die Auswahl bleibt in Home Assistant gespeichert. Die Karte kennzeichnet fehlende Optionen und abweichende Schreibweisen.
