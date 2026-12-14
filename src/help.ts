@@ -1,4 +1,15 @@
 const de = {
+  target: "Wählt das steuernde Gerät im Raum.",
+  id: "Wählt einen Thermostat oder eine Heizgruppe.",
+  key: "Wählt den Bereich in Home Assistant.",
+  area: "Ordnet die Entität einem Bereich in Home Assistant zu.",
+  more: "Richtet ein weiteres Gerät ein und behält die bisherige Zuordnung.",
+  selector: "Wählt den Helfer, dessen Optionen mit Profilnamen verglichen werden.",
+  link: "Markiere passende Profile und speichere anschließend die Zuordnung.",
+  guide: "Öffnet die Anleitung mit YAML-Beispiel und Regeln für Profilnamen.",
+  clearLinks: "Entfernt die Häkchen. Die Änderung gilt nach dem Speichern.",
+  saveLinks: "Speichert die Profilzuordnung in Home Assistant.",
+  back: "Schließt die Anleitung und erhält deine Eingaben.",
   help: "Tippe bei eingeschalteter Hilfe auf ein Bedienelement, um seine Erklärung zu lesen.",
   plan: "Wähle einen Zeitplan, um seine Zeitblöcke zu sehen und zu bearbeiten.",
   new: "Erstellt einen leeren Zeitplanhelfer für einen neuen Wochenablauf.",
@@ -57,6 +68,17 @@ const de = {
 };
 export type HelpKey = keyof typeof de;
 const en: Record<HelpKey, string> = {
+  target: "Choose the room thermostat.",
+  id: "Select a thermostat or heating group.",
+  key: "Choose a Home Assistant area.",
+  area: "Assign this entity to an area.",
+  more: "Add another device without replacing the current one.",
+  selector: "Choose an Input Select to compare its options with profile names.",
+  link: "Check matching profiles and save the assignment.",
+  guide: "Open the YAML example and naming rules.",
+  clearLinks: "Clear the selection. Save to apply.",
+  saveLinks: "Save profile assignments in Home Assistant.",
+  back: "Close instructions and keep your input.",
   help: "With help enabled, tap a control to read its explanation.",
   plan: "Choose a schedule to view or edit its time blocks.",
   new: "Creates an empty schedule helper for a new weekly routine.",
@@ -170,6 +192,12 @@ export class Help {
     const top = rect.bottom + tip.offsetHeight + 12 > innerHeight
       ? Math.max(8, rect.top - tip.offsetHeight - 6) : rect.bottom + 6;
     Object.assign(tip.style, { left: left + "px", top: top + "px" });
+  }
+
+  toggle(root:ShadowRoot,target:HTMLElement){
+    this.enabled=!this.enabled;
+    this.hide();
+    if(this.enabled)this.show(root,target);
   }
 
   hide() {

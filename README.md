@@ -13,9 +13,14 @@ Modern-Schedule ist eine Heizungssteuerung von [SmartSphere](https://www.smart-s
 | ![Räume im dunklen Design](docs/rooms-dark.png) | ![Zeitblock im dunklen Design](docs/editor-dark.png) |
 | ![Räume im hellen Design](docs/rooms-light.png) | ![Zeitblock im hellen Design](docs/editor-light.png) |
 
+| Vorhandene Helfer und Profilprüfung | Assistent für Input Select |
+| --- | --- |
+| ![Profile im dunklen Design](docs/profiles-dark.png) | ![Hilfe im dunklen Design](docs/help-dark.png) |
+| ![Profile im hellen Design](docs/profiles-light.png) | ![Hilfe im hellen Design](docs/help-light.png) |
+
 ![Wochenplan im hellen Design](docs/week-light.png)
 
-Die Beispielinstallation zeigt zuerst die Heizgruppen für Büro und Flur. Danach folgt das einzelne Empfangsthermostat. Im Zeitblock zeigt der Editor einen Sollwert mit Nachkommastelle.
+Die Beispielinstallation zeigt zuerst die Heizgruppen für Büro und Flur. Danach folgt das einzelne Empfangsthermostat. Im Zeitblock lassen sich individuelle Sollwerte mit einer Nachkommastelle eingeben.
 
 ## Installation
 
@@ -36,6 +41,8 @@ In HACS unter **Benutzerdefinierte Repositories** die Adresse `https://github.co
 ## Konfiguration und Beispiele
 
 Mit **Neu** einen nativen Home-Assistant-Zeitplan erstellen. Alternativ einen vorhandenen, in der Oberfläche editierbaren Helfer auswählen. YAML-Zeitpläne werden in YAML gepflegt. Modern-Schedule speichert die Zeitblöcke ausschließlich im Schedule-Helfer. Im oberen Menü kannst du Pläne kopieren, umbenennen und nach dem Lösen aller Zuordnungen löschen.
+
+Für jeden Bereich erscheint eine Raumkarte. Über das **Zahnrad** wählst du den steuernden Thermostat oder die Gruppe anhand von Name und ID. Ein Wechsel überträgt den Plan. Bereits aktive weitere Geräte bleiben auf der Karte sichtbar. **Weiteren Thermostat einrichten** lässt bestehende Zuordnungen bestehen. **Geräte ohne Raum** listet nicht zugeordnete Heizungen. Die Raumwahl ändert bei registrierten Geräten den Gerätebereich und damit auch den Bereich der Entitäten ohne eigene Zuordnung. Ohne Gerät wird die Entität zugeordnet. Vor dem Umstieg die konkurrierende RoomMind-Steuerung des betroffenen Thermostats deaktivieren.
 
 Unter **Räume → Zuordnen** für ein physikalisches Thermostat oder eine Heizgruppe einen Helfer auswählen. Die Auswahl **Neuen Helfer erstellen** erzeugt bei Bedarf einen Zeitplan. Mehrere unabhängige Heizgeräte können denselben Helfer verwenden. Die Anzeige nutzt die Bereichszuordnung der Entität und ersatzweise die des Geräts. Heizgeräte benötigen einen einzelnen Sollwert und einen Heizmodus.
 
@@ -59,7 +66,30 @@ Die [Prüfmatrix](docs/testing.md) beschreibt die automatisierten Tests und ihre
 
 **Bedienhilfe** · Zeige mit der Maus auf ein Bedienelement oder fokussiere es per Tastatur, um seine Erklärung zu lesen. Auf einem Touchscreen zuerst **Hilfe** einschalten und dann auf das Bedienelement tippen. Erneutes Tippen auf **Hilfe** führt zur normalen Bedienung zurück.
 
-**Prioritäten** · Über **Profile → Input Select +** einen Helfer anlegen oder eine Option ergänzen. Unter **Zuordnen** den passenden input_select wählen. Die Übersicht setzt die Raumpriorität. Ein Block kann die Raumpriorität übernehmen oder eine eigene Option wählen. Bei mehreren Geräten stehen die gemeinsamen Optionen zur Verfügung.
+### Vorhandenen Input Select verwenden
+
+1. **Profile → Input Select** öffnen. Das Auswahlfeld listet die Helfer aus Home Assistant mit Name und Entitäts-ID auf, einschließlich YAML-Helfern.
+2. Einen Helfer wählen, zum Beispiel `input_select.heizprofil`. Ein oder mehrere passende Profile markieren und **Zuordnung speichern** drücken. Die Integration speichert die Zuordnungen in Home Assistant.
+3. Um zu wechseln, dasselbe Profil unter einem anderen Helfer markieren und speichern. Jedes Profil hat höchstens einen Helfer. Zum Lösen das Häkchen entfernen oder **Auswahl aufheben** wählen und speichern. Der Helfer bleibt erhalten.
+
+Ein ausdrücklich ausgewähltes Zeitblock-, Feiertags- oder Urlaubsprofil setzt die gleichnamige Option des verknüpften Helfers. Der Helfer dient als Ausgabe. Manuelle Änderungen am Helfer überschreiben keinen Zeitplan. Individuelle Raumtemperaturen und Zeiträume ohne Profil ändern den Helfer nicht. Verlangen mehrere Räume gleichzeitig verschiedene Optionen desselben Helfers, bleibt dessen Wert unverändert. Die Thermostate erhalten ihre jeweiligen Temperaturen.
+
+**Beispiel für einen bestehenden YAML-Helfer**
+
+```yaml
+input_select:
+  heizprofil:
+    name: Heizprofil
+    options:
+      - Komfort
+      - Eco
+      - Nacht
+      - Urlaub
+```
+
+Die Schreibweise muss exakt stimmen. Doppelte Einträge und Sonderzeichen vermeiden. Leerzeichen sind erlaubt. Fehlt im Beispiel das Profil „Urlaub“, unter **Profil anlegen** ergänzen. Fehlende Optionen werden angezeigt und lassen sich erst nach der Korrektur zuweisen. Für YAML-Änderungen Home Assistant neu laden. **Anleitung** erklärt die Zuordnung. **Input Select + → Wie muss mein Input_Select aussehen?** öffnet die Anleitung auch während der Eingabe.
+
+**Prioritäten** · Über **Profile → Input Select +** einen Helfer anlegen oder eine Option ergänzen. Unter **Zuordnen** einen separaten input_select wählen. Ein Profilhelfer kann nicht zugleich Prioritätshelfer sein. Die Übersicht setzt die Raumpriorität. Ein Block kann die Raumpriorität übernehmen oder eine eigene Option wählen. Bei mehreren Geräten stehen die gemeinsamen Optionen zur Verfügung.
 
 **Feiertag und Urlaub** · Ein binary_sensor kann ein Feiertagsprofil setzen. Standardmäßig gilt `on` als Feiertag. Für einen Arbeitstag-Sensor unter **Zuordnen → Feiertag** den Sensor wählen und **Feiertagssignal umkehren** aktivieren. Dann löst `off` das Feiertagsprofil aus, also auch an arbeitsfreien Wochenendtagen, wenn der Sensor sie so meldet. Für Urlaub sind input_boolean und binary_sensor verfügbar. Urlaub hat Vorrang vor Feiertag und Wochenplan. Ein fehlender oder nicht verfügbarer Sensor aktiviert keine Ausnahme.
 

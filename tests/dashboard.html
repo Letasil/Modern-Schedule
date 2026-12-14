@@ -135,6 +135,20 @@
       state: "off",
       attributes: { friendly_name: "Urlaub" },
     };
+    states["input_select.heizprofil"] = {
+      state: "Eco",
+      attributes: {
+        friendly_name: "Heizprofil",
+        options: ["Komfort", "Eco", "Nacht", "Urlaub"],
+      },
+    };
+    states["input_select.wohnprofil"] = {
+      state: "Eco",
+      attributes: {
+        friendly_name: "Wohnprofil",
+        options: ["Komfort", "Eco", "nacht", "Abwesend", "Frostschutz"],
+      },
+    };
     const targets = Object.fromEntries(Object.keys(rooms).map((id) => [
       id, { members: [], controls: [id], group: false },
     ]));

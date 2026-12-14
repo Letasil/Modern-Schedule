@@ -71,7 +71,7 @@ class ScheduleEditor extends LitElement {
       <div class="visual-editor">
         <button type="button" data-help-toggle data-help=${mobileHelp} aria-description=${mobileHelp}
           aria-pressed=${!!this.help?.enabled}
-          @click=${() => { if(this.help) this.help.enabled = !this.help.enabled; this.help?.hide(); this.requestUpdate(); }}>${en ? "Help" : "Hilfe"}</button>
+          @click=${(e:Event) => { this.help?.toggle(this.renderRoot as ShadowRoot,e.currentTarget as HTMLElement); this.requestUpdate(); }}>${en ? "Help" : "Hilfe"}</button>
         <label>${modeLabel}
           <select .value=${mode} aria-label=${modeLabel} data-help=${modeHelp} aria-description=${modeHelp}
             @change=${(event: Event) => this.updateConfig("mode", (event.target as HTMLSelectElement).value)}>

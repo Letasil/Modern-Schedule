@@ -39,7 +39,7 @@ async def run(folder):
     port = 18484
     conf = {"homeassistant":{"latitude":52,"longitude":13,"elevation":30,"time_zone":"Europe/Berlin","unit_system":"metric","country":"DE"},
             "http":{"server_host":"127.0.0.1","server_port":port},"frontend":{},"automation":[],
-            "input_select":{"prioritaet":{"name":"Priorität","options":["Normal","Hoch"]}}}
+            "input_select":{"heizprofil":{"name":"Heizprofil","options":["Komfort","Eco","Nacht","Urlaub"]},"prioritaet":{"name":"Priorität","options":["Normal","Hoch"]}}}
     assert await bootstrap.async_from_config_dict(conf,hass)
     await hass.async_start()
     try:
@@ -49,7 +49,7 @@ async def run(folder):
         assert entry.state.value=="loaded"
         attrs=HEAT
         eid="climate.buero"
-        thermostat(hass, entry, eid, "homematicip_cloud", "eQ-3", "HmIP-WTH-2")
+        primary_device=thermostat(hass, entry, eid, "homematicip_cloud", "eQ-3", "HmIP-WTH-2")
         calls = []
         async def change(call):
             entity_id = call.data["entity_id"]
@@ -81,7 +81,8 @@ async def run(folder):
                 assert category in await ws("config/category_registry/list",scope="automation")
                 area=await ws("config/area_registry/create",name="Büro")
                 assert list((await ws("modern_schedule/settings"))["targets"]) == [eid]
-                await ws("config/entity_registry/update",entity_id=eid,area_id=area["area_id"])
+                await ws("config/device_registry/update",device_id=primary_device.id,area_id=area["area_id"])
+                assert dr.async_get(hass).async_get(primary_device.id).area_id==area["area_id"]
                 auth={"Authorization":"Bearer "+hass.auth.async_create_access_token(refresh)}
                 url=f"http://127.0.0.1:{port}/api/config/automation/config/modern_schedule_buero"
                 policy={"alias":"Modern-Schedule · Büro · climate.buero","mode":"restart",
@@ -129,6 +130,28 @@ async def run(folder):
                 await ws("modern_schedule/configure",climate=second,previous=None,profile=other)
                 await block({"ms_temperature":24});state(24,"Normal")
                 assert hass.states.get(second).attributes["temperature"]==24
+                selector="input_select.heizprofil"
+                original=(await ws("modern_schedule/settings"))["presets"]
+                linked={**original,**{k:{**original[k],"selector":selector} for k in ("night","eco")}}
+                for wrong in ("input_select.fehlt","input_select.prioritaet","binary_sensor.invalid",selector):
+                    await ws("modern_schedule/settings",False,previous=original,presets={**original,"away":{**original["away"],"selector":wrong}})
+                await ws("modern_schedule/settings",previous=original,presets=linked)
+                assert await hass.config_entries.async_reload(entry.entry_id)
+                assert (await ws("modern_schedule/settings"))["presets"]==linked
+                await block({"ms_profile":"night"})
+                assert hass.states.get(selector).state=="Nacht"
+                await block({"ms_profile":"eco"})
+                assert hass.states.get(selector).state=="Eco"
+                await ws("modern_schedule/configure",False,climate=second,previous=other,profile={**other,"priority_entity":selector,"priority":"Eco"})
+                conflict={**other,"holiday":"binary_sensor.test","holiday_profile":"night"}
+                hass.states.async_set("binary_sensor.test","on")
+                await ws("modern_schedule/configure",climate=second,previous=other,profile=conflict)
+                assert hass.states.get(selector).state=="Eco"
+                await ws("modern_schedule/configure",climate=second,previous=conflict,profile=other)
+                await ws("modern_schedule/settings",previous=linked,presets=original)
+                await block({"ms_profile":"night"})
+                assert hass.states.get(selector).state=="Eco"
+                await block({"ms_temperature":24})
                 extended={**p,"holiday":"binary_sensor.feiertag","holiday_profile":"night","vacation":"input_boolean.urlaub","vacation_profile":"away","vacation_priority":"Hoch"}
                 await ws("modern_schedule/configure",climate=eid,profile=extended,previous=p)
                 for sensor,value,temp,priority in [

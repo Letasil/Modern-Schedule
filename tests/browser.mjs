@@ -1,3 +1,4 @@
+import { testProfiles } from "./profiles.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -164,6 +165,17 @@ async function check(browser, profile) {
     await formDone();
     assert.equal(await monday.locator(".block").count(),0);
 
+    const verifyHelp = async (host) => {
+      const toggle=host.locator("[data-help-toggle]").first();
+      await click(toggle);
+      assert.match(await host.locator(".tooltip:visible").innerText(),/eingeschalteter Hilfe/);
+      await click(toggle);
+      assert.equal(await toggle.getAttribute("aria-pressed"),"false");
+    };
+    await verifyHelp(card);
+    await testProfiles(page,clickButton,async()=>{},"dark",0);
+    assert.ok(await allHaveHelp(card));
+    await card.locator(".selector").selectOption("");
     await clickButton("Profile");
     await clickButton("Profil anlegen");
     await dialog.getByLabel("Name", { exact: true }).fill("Genau");
@@ -177,6 +189,7 @@ async function check(browser, profile) {
     await formDone();
     assert.equal(await byButton("Genau · 19,7 °C").count(),0);
     await clickButton("Input Select +");
+    await verifyHelp(dialog);
     await dialog.getByLabel("Name", { exact: true }).fill("QA Priority");
     await dialog.getByLabel("Neue Option", { exact: true }).fill("Leise");
     await submit();
@@ -202,6 +215,7 @@ async function check(browser, profile) {
     assert.equal(await read(() => window.savedConfig.legacy_option),"kept");
     assert.match(await week.locator("h2").innerText(),/Empfang/);
     assert.ok(await allHaveHelp(editor));
+    await verifyHelp(editor);
     const dark = await card.locator("ha-card").evaluate((el) => getComputedStyle(el).backgroundColor);
     await read(() => document.body.classList.add("light"));
     const light = await card.locator("ha-card").evaluate((el) => getComputedStyle(el).backgroundColor);

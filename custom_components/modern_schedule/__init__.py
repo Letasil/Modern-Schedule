@@ -43,6 +43,7 @@ class Controller:
         self.entry = entry
         self.listeners = []
         self.lock = asyncio.Lock()
+        self.selector_lock = asyncio.Lock()
         self._topology = None
         self._visible = None
         self.active = True
@@ -122,6 +123,8 @@ class Controller:
         recovered = new is not None and new.state not in MISSING and (not old or old.state in MISSING)
         _targets, owners = self.topology
         _visible, visible_owners = self.visible
+        if recovered and any(p.get("selector") == eid for p in self.entry.options.get("presets", {}).values()):
+            self.hass.async_create_task(self.sync_selectors())
         for climate, profile in self.profiles.items():
             if eid in (self.schedule_entity(profile),profile.get("holiday"),profile.get("vacation")) or (
                 recovered and (eid in (climate, profile.get("priority_entity")) or
@@ -129,44 +132,74 @@ class Controller:
             ):
                 self.hass.async_create_task(self.apply(climate))
 
+    def effective(self, climate, profile):
+        established, owners = self.topology
+        visible, visible_owners = self.visible
+        owner = visible_owners.get(climate, climate)
+        if owner != climate and owner in self.profiles:
+            return
+        # Keep an existing controller active until an overlapping verified group is assigned.
+        former_owner = owners.get(climate, climate)
+        if former_owner != climate and former_owner in self.profiles and not visible.get(climate, {}).get("group"):
+            return
+        if climate not in visible and any(
+            target["group"] and entity in self.profiles
+            and set(target["members"]).intersection(established.get(climate, {}).get("members", ()))
+            for entity, target in visible.items()
+        ):
+            return
+        helper = self.schedule_entity(profile)
+        schedule = self.hass.states.get(helper) if helper else None
+        if schedule is None or schedule.state not in ("on", "off"):
+            return
+        active = schedule.state == "on"
+        attrs = schedule.attributes if active else {}
+        # A vacation overrides a holiday. Missing sensors do not override the schedule.
+        attrs = dict(attrs)
+        for key in ("vacation", "holiday"):
+            sensor = profile.get(key)
+            signal = "off" if key == "holiday" and profile.get("holiday_inverted") else "on"
+            if sensor and self.hass.states.is_state(sensor, signal):
+                attrs = {"ms_profile": profile.get(key + "_profile")}
+                if key == "vacation" and profile.get("vacation_priority"):
+                    attrs["ms_priority"] = profile["vacation_priority"]
+                break
+        preset = self.entry.options.get("presets", {}).get(attrs.get("ms_profile"))
+        return active, attrs, preset
+
+    async def sync_selectors(self):
+        # Shared helpers can express one value only. Leave conflicts untouched.
+        if not any(p.get("selector") for p in self.entry.options.get("presets", {}).values()):
+            return
+        async with self.selector_lock:
+            desired = {}
+            for climate, profile in self.profiles.items():
+                current = self.effective(climate, profile)
+                preset = current and current[2]
+                if preset and (eid := preset.get("selector")):
+                    desired.setdefault(eid, set()).add(preset["name"])
+            for eid, names in desired.items():
+                target = self.hass.states.get(eid)
+                if not self.active or len(names) != 1 or not target or target.state in MISSING:
+                    continue
+                value = next(iter(names))
+                if value != target.state and value in target.attributes.get("options", []):
+                    try:
+                        await self.hass.services.async_call("input_select", "select_option", {"entity_id": eid, "option": value}, blocking=True)
+                    except (HomeAssistantError, ValueError, TypeError) as exc:
+                        LOG.warning("Profil für %s: %s", eid, exc)
+
     async def apply(self, climate):
         async with self.lock:
             profile = self.profiles.get(climate)
             if not self.active or not profile:
                 return
-            established, owners = self.topology
-            visible, visible_owners = self.visible
-            owner = visible_owners.get(climate, climate)
-            if owner != climate and owner in self.profiles:
+            current = self.effective(climate, profile)
+            await self.sync_selectors()
+            if not current:
                 return
-            # Keep an existing controller active until an overlapping verified group is assigned.
-            former_owner = owners.get(climate, climate)
-            if former_owner != climate and former_owner in self.profiles and not visible.get(climate, {}).get("group"):
-                return
-            if climate not in visible and any(
-                target["group"] and entity in self.profiles
-                and set(target["members"]).intersection(established.get(climate, {}).get("members", ()))
-                for entity, target in visible.items()
-            ):
-                return
+            active, attrs, preset = current
             controls = self.controls_for(climate)
-            helper = self.schedule_entity(profile)
-            schedule = self.hass.states.get(helper) if helper else None
-            if schedule is None or schedule.state not in ("on", "off"):
-                return
-            active = schedule.state == "on"
-            attrs = schedule.attributes if active else {}
-            # A vacation overrides a holiday. Missing sensors do not override the schedule.
-            attrs = dict(attrs)
-            for key in ("vacation", "holiday"):
-                sensor = profile.get(key)
-                signal = "off" if key == "holiday" and profile.get("holiday_inverted") else "on"
-                if sensor and self.hass.states.is_state(sensor, signal):
-                    attrs = {"ms_profile": profile.get(key + "_profile")}
-                    if key == "vacation" and profile.get("vacation_priority"):
-                        attrs["ms_priority"] = profile["vacation_priority"]
-                    break
-            preset = self.entry.options.get("presets", {}).get(attrs.get("ms_profile"))
             if preset:
                 attrs["ms_temperature"] = preset["temperature"]
             for entity_id in controls:
@@ -244,6 +277,8 @@ async def configure(hass, connection, msg):
             if not schedule or not schedule.attributes.get("editable"):
                 raise ValueError("Editierbarer Zeitplanhelfer erforderlich")
             if "priority_entity" in p:
+                if any(v.get("selector") == p["priority_entity"] for v in ctl.entry.options.get("presets", {}).values()):
+                    raise ValueError("Der Helfer ist bereits mit Temperaturprofilen verknüpft.")
                 target = hass.states.get(p["priority_entity"])
                 if not target:
                     raise ValueError("Prioritätsentität fehlt")
@@ -257,7 +292,10 @@ async def configure(hass, connection, msg):
         return
     hass.config_entries.async_update_entry(ctl.entry, options={**ctl.entry.options,"profiles": values})
     ctl.update_targets()
-    await ctl.apply(climate)
+    if p is None:
+        await ctl.sync_selectors()
+    else:
+        await ctl.apply(climate)
     connection.send_result(msg["id"])
 
 
@@ -277,10 +315,26 @@ async def settings(hass, connection, msg):
             return
         try:
             proposed = msg["presets"]
+            names = set()
             for key, item in proposed.items():
+                if not isinstance(item, dict) or set(item) - {"name", "temperature", "selector"}:
+                    raise ValueError
                 if not isinstance(item["name"], str) or not item["name"].strip() or not isfinite(float(item["temperature"])):
                     raise ValueError
+                if item["name"] in names:
+                    raise ValueError
                 item["temperature"] = float(item["temperature"])
+                names.add(item["name"])
+                if "selector" in item:
+                    eid = item["selector"]
+                    old = presets.get(key, {})
+                    if not isinstance(eid, str) or not eid.startswith("input_select.") or any(p.get("priority_entity") == eid for p in ctl.profiles.values()):
+                        raise ValueError
+                    if old.get("selector") != eid or old.get("name") != item["name"]:
+                        state = hass.states.get(eid)
+                        if not state or state.state in MISSING or item["name"] not in state.attributes.get("options", []):
+                            connection.send_error(msg["id"], "invalid", "Input Select fehlt oder Option stimmt nicht mit dem Profilnamen überein.")
+                            return
             for profile in ctl.profiles.values():
                 for field in ("vacation_profile", "holiday_profile"):
                     if field in profile and profile[field] not in proposed:
