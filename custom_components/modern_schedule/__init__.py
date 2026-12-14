@@ -24,6 +24,11 @@ MISSING = {"unavailable", "unknown"}
 TARGETS_CHANGED = DOMAIN + "_targets_changed"
 
 
+def schedule_entities(hass):
+    return {entry.unique_id: entry.entity_id for entry in er.async_get(hass).entities.values()
+            if entry.platform == "schedule" and entry.domain == "schedule"}
+
+
 def bounded(value, attrs, low, high):
     number = float(value)
     if not isfinite(number) or not float(attrs[low]) <= number <= float(attrs[high]):
@@ -46,6 +51,7 @@ class Controller:
         self.selector_lock = asyncio.Lock()
         self._topology = None
         self._visible = None
+        self._schedule_entities = schedule_entities(hass)
         self.active = True
 
     @property
@@ -80,8 +86,27 @@ class Controller:
         self._visible = None
         self.hass.bus.async_fire(TARGETS_CHANGED)
 
-    def schedule_entity(self, profile):
-        return er.async_get(self.hass).async_get_entity_id("schedule", "schedule", profile["helper"])
+    def schedule_entity(self, helper):
+        return er.async_get(self.hass).async_get_entity_id("schedule", "schedule", helper) if helper else None
+
+    def holiday_active(self, profile):
+        return self.hass.states.is_state(profile.get("holiday", ""),
+                                         "off" if profile.get("holiday_inverted") else "on")
+
+    def holiday_state(self, entity_id):
+        state = self.hass.states.get(entity_id) if entity_id else None
+        return state if state and state.state in ("on", "off") and state.attributes.get("editable") else None
+
+    def holiday_helper(self, profile):
+        if self.holiday_active(profile) and not self.hass.states.is_state(profile.get("vacation", ""), "on"):
+            return profile.get("holiday_helper")
+        return None
+
+    def follows_schedule_event(self, profile, entity_id):
+        holiday_entity = self.schedule_entity(self.holiday_helper(profile))
+        return entity_id == holiday_entity or (
+            entity_id == self.schedule_entity(profile["helper"]) and not self.holiday_state(holiday_entity)
+        )
 
     def watch(self):
         self.stop_watching()
@@ -105,6 +130,14 @@ class Controller:
         ):
             self._visible = None
             self.hass.bus.async_fire(TARGETS_CHANGED)
+        if any((entity or "").startswith("schedule.") for entity in entity_ids):
+            previous, self._schedule_entities = self._schedule_entities, schedule_entities(self.hass)
+            changed = {helper for helper in previous.keys() | self._schedule_entities.keys()
+                       if previous.get(helper) != self._schedule_entities.get(helper)}
+            for climate, profile in self.profiles.items():
+                holiday = self.holiday_helper(profile)
+                if holiday in changed or (profile["helper"] in changed and not self.holiday_state(self.schedule_entity(holiday))):
+                    self.hass.async_create_task(self.apply(climate))
 
     def controls_for(self, entity_id):
         visible, _owners = self.visible
@@ -126,7 +159,9 @@ class Controller:
         if recovered and any(p.get("selector") == eid for p in self.entry.options.get("presets", {}).values()):
             self.hass.async_create_task(self.sync_selectors())
         for climate, profile in self.profiles.items():
-            if eid in (self.schedule_entity(profile),profile.get("holiday"),profile.get("vacation")) or (
+            if eid in (profile.get("holiday"), profile.get("vacation")) or (
+                eid.startswith("schedule.") and self.follows_schedule_event(profile, eid)
+            ) or (
                 recovered and (eid in (climate, profile.get("priority_entity")) or
                                climate in (owners.get(eid), visible_owners.get(eid)))
             ):
@@ -148,22 +183,25 @@ class Controller:
             for entity, target in visible.items()
         ):
             return
-        helper = self.schedule_entity(profile)
-        schedule = self.hass.states.get(helper) if helper else None
+        vacation = self.hass.states.is_state(profile.get("vacation", ""), "on")
+        holiday = not vacation and self.holiday_active(profile)
+        holiday_helper = profile.get("holiday_helper") if holiday else None
+        alternate = self.holiday_state(self.schedule_entity(holiday_helper))
+        normal = self.schedule_entity(profile["helper"])
+        schedule = alternate or (self.hass.states.get(normal) if normal else None)
         if schedule is None or schedule.state not in ("on", "off"):
             return
         active = schedule.state == "on"
-        attrs = schedule.attributes if active else {}
-        # A vacation overrides a holiday. Missing sensors do not override the schedule.
-        attrs = dict(attrs)
-        for key in ("vacation", "holiday"):
-            sensor = profile.get(key)
-            signal = "off" if key == "holiday" and profile.get("holiday_inverted") else "on"
-            if sensor and self.hass.states.is_state(sensor, signal):
-                attrs = {"ms_profile": profile.get(key + "_profile"), "ms_priority": attrs.get("ms_priority")}
-                if key == "vacation" and profile.get("vacation_priority"):
-                    attrs["ms_priority"] = profile["vacation_priority"]
-                break
+        attrs = dict(schedule.attributes) if active else {}
+        if vacation:
+            attrs = {"ms_profile": profile.get("vacation_profile"),
+                     "ms_priority": profile.get("vacation_priority") or attrs.get("ms_priority")}
+        elif holiday and (alternate or not holiday_helper):
+            if (active or not alternate) and (preset_id := profile.get("holiday_profile")):
+                attrs.pop("ms_temperature", None)
+                attrs["ms_profile"] = preset_id
+            if priority := profile.get("holiday_priority"):
+                attrs["ms_priority"] = priority
         preset = self.entry.options.get("presets", {}).get(attrs.get("ms_profile"))
         return active, attrs, preset
 
@@ -189,10 +227,12 @@ class Controller:
                     except (HomeAssistantError, ValueError, TypeError) as exc:
                         LOG.warning("Profil für %s: %s", eid, exc)
 
-    async def apply(self, climate):
+    async def apply(self, climate, source=""):
         async with self.lock:
             profile = self.profiles.get(climate)
             if not self.active or not profile:
+                return
+            if source.startswith("schedule.") and not self.follows_schedule_event(profile, source):
                 return
             current = self.effective(climate, profile)
             await self.sync_selectors()
@@ -243,7 +283,9 @@ def profiles(hass, connection, msg):
         vol.Optional("priority"): vol.Any(str, int, float),
         vol.Optional("holiday"): cv.entity_id,
         vol.Optional("holiday_inverted"): bool,
+        vol.Optional("holiday_helper"): str,
         vol.Optional("holiday_profile"): str,
+        vol.Optional("holiday_priority"): str,
         vol.Optional("vacation"): cv.entity_id,
         vol.Optional("vacation_profile"): str,
         vol.Optional("vacation_priority"): str,
@@ -272,7 +314,7 @@ async def configure(hass, connection, msg):
             for state in states:
                 for key in ("comfort", "eco"):
                     bounded(p[key], state.attributes, "min_temp", "max_temp")
-            helper = ctl.schedule_entity(p)
+            helper = ctl.schedule_entity(p["helper"])
             schedule = hass.states.get(helper) if helper else None
             if not schedule or not schedule.attributes.get("editable"):
                 raise ValueError("Editierbarer Zeitplanhelfer erforderlich")
@@ -283,6 +325,14 @@ async def configure(hass, connection, msg):
                 if not target:
                     raise ValueError("Prioritätsentität fehlt")
                 p["priority"] = priority_value(target, p.get("priority"))
+                if "holiday_priority" in p:
+                    priority_value(target, p["holiday_priority"])
+            elif "holiday_priority" in p:
+                raise ValueError("Prioritätsentität fehlt")
+            holiday_helper = p.get("holiday_helper")
+            if holiday_helper and holiday_helper != (msg["previous"] or {}).get("holiday_helper"):
+                if not p.get("holiday") or not ctl.holiday_state(ctl.schedule_entity(holiday_helper)):
+                    raise ValueError("Gültiger Feiertags-Zeitplan erforderlich")
             for key, domains in (("holiday", ("binary_sensor.",)), ("vacation", ("binary_sensor.", "input_boolean."))):
                 if key in p and not p[key].startswith(domains):
                     raise ValueError("Unzulässiger Sensor")
@@ -346,9 +396,7 @@ async def settings(hass, connection, msg):
         hass.config_entries.async_update_entry(ctl.entry, options={**ctl.entry.options,"presets": presets})
         for climate in ctl.profiles:
             await ctl.apply(climate)
-    registry = er.async_get(hass)
-    mapping = {e.unique_id:e.entity_id for e in registry.entities.values() if e.platform=="schedule" and e.domain=="schedule"}
-    connection.send_result(msg["id"], {"presets":presets,"entities":mapping,"targets":ctl.visible[0]})
+    connection.send_result(msg["id"], {"presets":presets,"entities":schedule_entities(hass),"targets":ctl.visible[0]})
 
 
 @ws.websocket_command({vol.Required("type"): DOMAIN + "/subscribe_targets"})
@@ -372,8 +420,10 @@ async def async_setup(hass, config):
     async def apply_room(call):
         ctl = hass.data.get(DOMAIN)
         if ctl:
-            await ctl.apply(call.data["climate"])
-    hass.services.async_register(DOMAIN, "apply_room", apply_room, schema=vol.Schema({vol.Required("climate"): cv.entity_id}))
+            await ctl.apply(call.data["climate"], call.data.get("source", ""))
+    hass.services.async_register(DOMAIN, "apply_room", apply_room, schema=vol.Schema({
+        vol.Required("climate"): cv.entity_id, vol.Optional("source"): str,
+    }))
     ws.async_register_command(hass, profiles)
     ws.async_register_command(hass, configure)
     ws.async_register_command(hass, subscribe_targets)

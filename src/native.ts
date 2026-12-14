@@ -23,6 +23,7 @@ export async function automate(
   profile: any,
   helper: string,
   room: string,
+  holidayHelper?: string,
 ) {
   const key = id.startsWith("group.")
       ? "modern_schedule_group." + id.slice(6)
@@ -39,11 +40,12 @@ export async function automate(
     (prior.variables?.ms_owner !== id || prior.variables?.ms_schema !== 1)
   )
     throw Error("Fremde Automation mit derselben ID");
+  const action = { action: "modern_schedule.apply_room", data: { climate: id } };
+  const sourceAction = { ...action, data: { climate: id, source: "{{ trigger.entity_id if trigger is defined and trigger.entity_id is defined else '' }}" } };
+  const sameActions = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   if (
     prior &&
-    (prior.actions?.length !== 1 ||
-      prior.actions[0].action !== "modern_schedule.apply_room" ||
-      prior.actions[0].data?.climate !== id ||
+    ((!sameActions(prior.actions, [action]) && !sameActions(prior.actions, [sourceAction])) ||
       prior.conditions?.length ||
       prior.mode !== "restart" ||
       prior.triggers?.length !== 2 ||
@@ -56,7 +58,7 @@ export async function automate(
     return;
   }
   if (!helper) throw Error("Zeitplanhelfer fehlt");
-  const sensors = [helper, profile.holiday, profile.vacation].filter(Boolean);
+  const sensors = [...new Set([helper, profile.holiday, profile.vacation, holidayHelper].filter(Boolean))];
   const config = {
     alias: "Modern-Schedule · " + room + " · " + id,
     mode: "restart",
@@ -66,18 +68,8 @@ export async function automate(
       { trigger: "homeassistant", event: "start" },
     ],
     conditions: [],
-    actions: [{ action: "modern_schedule.apply_room", data: { climate: id } }],
+    actions: [profile.holiday_helper ? sourceAction : action],
   };
-  if (prior) {
-    const copy = { ...prior };
-    delete copy.id;
-    if (
-      JSON.stringify(copy.actions) !== JSON.stringify(config.actions) ||
-      copy.mode !== "restart" ||
-      copy.conditions?.length
-    )
-      throw Error("Manuell geänderte Automation prüfen");
-  }
   const scope = "automation",
     name = profile.category || "Modern-Schedule";
   const categories = await h.callWS({
@@ -90,6 +82,7 @@ export async function automate(
   if (
     !prior ||
     JSON.stringify(prior.triggers) !== JSON.stringify(config.triggers) ||
+    !sameActions(prior.actions, config.actions) ||
     prior.alias !== config.alias
   )
     await h.callApi("POST", path, config);

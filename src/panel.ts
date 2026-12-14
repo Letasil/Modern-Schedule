@@ -49,6 +49,15 @@ const labels = {
     vacationInherit: "Wie im Zeitplan",
     vacation: "Urlaub",
     holiday: "Feiertag",
+    holidaySensor: "Feiertagssensor",
+    holidaySchedule: "Feiertags-Zeitplan",
+    holidayProfile: "Feiertagsprofil",
+    holidayPriority: "Feiertagspriorität",
+    holidayNormal: "Normalen Zeitplan verwenden",
+    holidayBlockValues: "Werte des gewählten Zeitplans",
+    holidayInactive: "Wähle einen Feiertagssensor, um die Feiertagsregel einzurichten.",
+    holidaySensorMissing: "Der Feiertagssensor ist nicht verfügbar. Die Feiertagsregel ist ausgesetzt.",
+    holidayScheduleMissing: "Der Feiertags-Zeitplan ist nicht verfügbar. Es gilt der normale Zeitplan.",
     holidayInverted: "Feiertagssignal umkehren",
     next: "Nächster Wechsel",
     none: "Keine",
@@ -98,6 +107,15 @@ const labels = {
     vacationInherit: "Use scheduled priority",
     vacation: "Vacation",
     holiday: "Holiday",
+    holidaySensor: "Holiday sensor",
+    holidaySchedule: "Holiday schedule",
+    holidayProfile: "Holiday temperature profile",
+    holidayPriority: "Holiday priority",
+    holidayNormal: "Use the regular schedule",
+    holidayBlockValues: "Use the selected schedule’s values",
+    holidayInactive: "Choose a sensor to set up the holiday rule.",
+    holidaySensorMissing: "The holiday sensor is unavailable. The holiday rule is suspended.",
+    holidayScheduleMissing: "The holiday schedule is unavailable. The regular schedule applies.",
     holidayInverted: "Invert holiday signal",
     next: "Next change",
     none: "None",
@@ -240,6 +258,9 @@ class Schedule extends LitElement {
     const covered = new Set(this.ids.flatMap((id) => this.rooms[id] ? this.legacy(id) : []));
     return Object.entries(this.rooms).filter(([id]) => !covered.has(id));
   }
+  planProfiles(planId: string) {
+    return this.effectiveProfiles().filter(([, p]) => p.helper === planId || p.holiday_helper === planId);
+  }
   format(value: number) {
     return formatTemperature(value, this.hass.language || "de");
   }
@@ -377,7 +398,7 @@ class Schedule extends LitElement {
   temperatureField(key: string, label: string) {
     const draft = this.draft!;
     const ids = draft.kind === "assign" ? [draft.id]
-      : draft.kind === "block" ? this.effectiveProfiles().filter(([, p]) => p.helper === draft.plan.id).map(([id]) => id)
+      : draft.kind === "block" ? this.planProfiles(draft.plan.id).map(([id]) => id)
       : [];
     const [lower, upper] = this.limits(ids);
     let value;
@@ -407,7 +428,7 @@ class Schedule extends LitElement {
       </div>
     </div>`;
   }
-  select(key: string, label: string, items: [string, string][], blank = "") {
+  select(key: string, label: string, items: [string, string][], blank = "", missingLabel = "") {
     const d = this.draft!;
     return html`<label
       >${label}<select
@@ -419,11 +440,14 @@ class Schedule extends LitElement {
           if (key === "priority_entity") {
             d.priority = "";
             d.vacation_priority = "";
+            d.holiday_priority = "";
           }
           this.requestUpdate();
         }}
       >
         ${blank ? opt("", blank, d[key]) : nothing}${items.map(([v, t]) => opt(v, t, String(d[key] ?? "")))}
+        ${missingLabel && d[key] && !items.some(([id]) => id === d[key])
+          ? html`<option value=${d[key]} selected disabled>${missingLabel}</option>` : nothing}
       </select></label
     >`;
   }
@@ -566,15 +590,39 @@ class Schedule extends LitElement {
     const linked = new Set(Object.values(this.presets).map((profile) => profile.selector));
     return this.prioritySources().filter(([id]) => !linked.has(id));
   }
-  status(id: string) {
-    const p = this.rooms[id],
-      s = this.hass.states[this.entities[p?.helper || ""]],
-      attr = s?.attributes || {};
+  validHolidaySchedule(id: string) {
+    const state = this.hass.states[this.entities[id]];
+    return state?.attributes.editable && ["on", "off"].includes(state.state) && this.plans.some((plan) => plan.id === id);
+  }
+  holidaySchedules(): [string, string][] {
+    return this.plans.filter((plan) => this.validHolidaySchedule(plan.id)).map((plan) => {
+      const rooms = new Set(this.planProfiles(plan.id)
+        .map(([id]) => this.hass.areas?.[area(this.hass, id) || ""]?.name).filter(Boolean));
+      return [plan.id, [plan.name, ...rooms].join(" · ")];
+    });
+  }
+  holidayWarnings(profile: Data) {
+    if (!profile.holiday) return [];
+    const sensor = this.hass.states[profile.holiday];
+    const warnings = [];
+    if (!sensor || !["on", "off"].includes(sensor.state)) warnings.push(this.t.holidaySensorMissing);
+    if (profile.holiday_helper && !this.validHolidaySchedule(profile.holiday_helper)) warnings.push(this.t.holidayScheduleMissing);
+    return warnings;
+  }
+  scheduleContext(profile?: Data) {
+    const vacation = this.hass.states[profile?.vacation]?.state === "on";
+    const holiday = !vacation && this.hass.states[profile?.holiday]?.state === (profile?.holiday_inverted ? "off" : "on");
+    const alternate = Boolean(holiday && profile?.holiday_helper && this.validHolidaySchedule(profile.holiday_helper));
+    const id = alternate ? profile?.holiday_helper : profile?.helper;
+    return { id, vacation, holiday, alternate, state: this.hass.states[this.entities[id]] };
+  }
+  status(id: string, context: ReturnType<Schedule["scheduleContext"]>) {
+    const p = this.rooms[id], s = context.state, attr = s?.attributes || {};
     if (!p) return this.legacy(id).length ? this.t.legacy : this.t.unassigned;
     if (!s || !["on", "off"].includes(s.state)) return this.t.missing;
-    for (const key of ["vacation", "holiday"])
-      if (this.hass.states[p[key]]?.state === (key === "holiday" && p.holiday_inverted ? "off" : "on"))
-        return this.presets[p[key + "_profile"]]?.name || this.t.missing;
+    if (context.vacation) return this.presets[p.vacation_profile]?.name || this.t.missing;
+    if (context.holiday && (!p.holiday_helper || (context.alternate && s.state === "on")) && this.presets[p.holiday_profile])
+      return this.presets[p.holiday_profile].name;
     return s.state === "off"
       ? "Eco"
       : (this.presets[attr.ms_profile]?.name ??
@@ -601,15 +649,14 @@ class Schedule extends LitElement {
               const p = this.rooms[id],
                 group = this.targets?.[id]?.group,
                 legacy = p ? [] : this.legacy(id),
-                oldPlans = [...new Set(legacy.map((member) => this.rooms[member].helper))],
-                plan = this.plans.find((x) => x.id === (p?.helper || (oldPlans.length === 1 ? oldPlans[0] : undefined))),
-                next =
-                  this.hass.states[this.entities[plan?.id || ""]]?.attributes
-                    .next_event;
+                oldPlans = [...new Set(legacy.map((member) => this.scheduleContext(this.rooms[member]).id))],
+                context = this.scheduleContext(p),
+                plan = this.plans.find((x) => x.id === (context.id || (oldPlans.length === 1 ? oldPlans[0] : undefined))),
+                next = this.hass.states[this.entities[plan?.id || ""]]?.attributes.next_event;
               const options = this.priority(p?.priority_entity);
+              const warnings = p ? this.holidayWarnings(p) : [];
               const missing = [
                 ...this.controls(id),
-                p?.holiday,
                 p?.vacation,
                 p?.priority_entity,
               ].filter(
@@ -633,12 +680,12 @@ class Schedule extends LitElement {
                   }}
                 >
                   <small
-                    >${group ? this.t.group + " · " : ""}${this.name(id)} · ${plan?.name || this.t.assign}</small
+                    >${group ? this.t.group + " · " : ""}${this.name(id)} · ${context.alternate ? this.t.holiday + " · " : ""}${plan?.name || this.t.assign}</small
                   ><strong
                     >${this.reading(id, "current_temperature")}</strong
                   >
                   ${missing.length ? html`<small>${this.t.missing} · ${missing.join(", ")}</small>` : nothing}<span
-                    >${this.status(id)}${legacy.length ? " · " + legacy.length : ""} ·
+                    >${this.status(id, context)}${legacy.length ? " · " + legacy.length : ""} ·
                     ${this.reading(id, "temperature")}</span
                   >
                   <small
@@ -646,6 +693,7 @@ class Schedule extends LitElement {
                     ${next ? new Date(next).toLocaleString(this.hass.language, { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: (this.hass.config as any).time_zone }) : "—"}</small
                   >
                 </button>
+                ${warnings.map((warning) => html`<p class="schedule-warning" role="status">${warning}</p>`)}
                 ${
                   options.length
                     ? html`<label
@@ -718,6 +766,7 @@ class Schedule extends LitElement {
         p,
         this.entities[p?.helper || ""],
         this.room(id),
+        this.entities[p?.holiday_helper || ""],
       );
     } catch (error) {
       await this.ws("modern_schedule/configure", {
@@ -759,7 +808,7 @@ class Schedule extends LitElement {
       await this.fresh(plan);
       if (
         Object.values(await this.ws("modern_schedule/profiles")).some(
-          (p: any) => p.helper === plan.id,
+          (p: any) => p.helper === plan.id || p.holiday_helper === plan.id,
         )
       )
         throw Error("Zuerst die Gerätezuordnungen lösen.");
@@ -879,16 +928,20 @@ class Schedule extends LitElement {
         p.priority_entity = d.priority_entity;
         p.priority = d.priority || this.priority(d.priority_entity)[0][0];
       }
-      for (const k of ["holiday", "vacation"])
-        if (d[k] && this.hass.states[d[k]]) {
-          if (!this.presets[d[k + "_profile"]])
-            throw Error("Temperaturprofil auswählen");
-          p[k] = d[k];
-          p[k + "_profile"] = d[k + "_profile"];
-        }
+      if (d.holiday) {
+        p.holiday = d.holiday;
+        if (d.holiday_inverted) p.holiday_inverted = true;
+        if (d.holiday_helper) p.holiday_helper = d.holiday_helper;
+        if (this.presets[d.holiday_profile]) p.holiday_profile = d.holiday_profile;
+        if (p.priority_entity && d.holiday_priority) p.holiday_priority = d.holiday_priority;
+      }
+      if (d.vacation && this.hass.states[d.vacation]) {
+        if (!this.presets[d.vacation_profile]) throw Error("Temperaturprofil auswählen");
+        p.vacation = d.vacation;
+        p.vacation_profile = d.vacation_profile;
+      }
       if (p.vacation && p.priority_entity && d.vacation_priority)
         p.vacation_priority = d.vacation_priority;
-      if (p.holiday && d.holiday_inverted) p.holiday_inverted = true;
       await this.replaceThermostat(d,p);
       this.active = p.helper;
       return;
@@ -905,7 +958,7 @@ class Schedule extends LitElement {
       else delete data.ms_profile;
       if (d.customTemperature) {
         const value = readTemperature(d.temperature);
-        const ids = this.effectiveProfiles().filter(([, p]) => p.helper === plan.id).map(([id]) => id);
+        const ids = this.planProfiles(plan.id).map(([id]) => id);
         const [min, max] = this.limits(ids);
         if (value < min || value > max) throw Error("Temperatur außerhalb der Gerätegrenzen / Temperature outside target limits");
         data.ms_temperature = value;
@@ -919,8 +972,7 @@ class Schedule extends LitElement {
     }
   }
   sharedPriorities() {
-    const opts = this.effectiveProfiles()
-      .filter(([, p]) => p.helper === this.active)
+    const opts = this.planProfiles(this.active)
       .map(([, p]) => this.priority(p.priority_entity))
       .filter((v) => v.length);
     if (!opts.length) return [...new Map(this.roomPrioritySources().flatMap(([id]) => this.priority(id)))];
@@ -928,7 +980,7 @@ class Schedule extends LitElement {
   }
   inheritedTemperature(profile: string, planId: string): number | undefined {
     if (profile) return this.presets[profile]?.temperature;
-    const values = new Set(this.effectiveProfiles().filter(([, p]) => p.helper === planId).map(([, p]) => p.comfort));
+    const values = new Set(this.planProfiles(planId).map(([, p]) => p.comfort));
     return values.size === 1 ? values.values().next().value : undefined;
   }
   edit(day: string, index: number, range?: number[]) {
@@ -988,22 +1040,23 @@ class Schedule extends LitElement {
           </div>
           ${this.roomPrioritySources().length ? this.select("priority_entity", t.prioritySource, this.roomPrioritySources(), t.none) : nothing}
           ${this.priority(d.priority_entity).length ? this.select("priority", t.priority, this.priority(d.priority_entity), t.firstOption) : nothing}
-          ${["holiday", "vacation"].map((k) => {
-            const list = sensors(
-              k === "holiday"
-                ? /^binary_sensor\./
-                : /^(input_boolean|binary_sensor)\./,
-            );
-            return list.length
-              ? html`${this.select(k, k === "holiday" ? t.holiday : t.vacation, list, t.none)}
-                ${k === "holiday" && d.holiday ? html`<label class="check">
-                  <input type="checkbox" .checked=${d.holiday_inverted === true}
-                    data-help=${this.tip("holiday_inverted")} aria-description=${this.tip("holiday_inverted")}
-                    @change=${(event: Event) => d.holiday_inverted = (event.target as HTMLInputElement).checked} />
-                  ${t.holidayInverted}</label>` : nothing}
-                ${d[k] ? this.select(k + "_profile", "Profil", presets, "Profil auswählen") : nothing}`
-              : nothing;
-          })}
+          <fieldset class="holiday-settings">
+            <legend>${t.holiday}</legend>
+            ${this.select("holiday", t.holidaySensor, sensors(/^binary_sensor\./), t.none, `${d.holiday} · ${t.missing}`)}
+            ${d.holiday ? html`<label class="check">
+              <input type="checkbox" .checked=${d.holiday_inverted === true}
+                data-help=${this.tip("holiday_inverted")} aria-description=${this.tip("holiday_inverted")}
+                @change=${(event: Event) => d.holiday_inverted = (event.target as HTMLInputElement).checked} />
+              ${t.holidayInverted}</label>
+              ${this.select("holiday_helper", t.holidaySchedule, this.holidaySchedules(), t.holidayNormal, t.missing)}
+              ${presets.length ? this.select("holiday_profile", t.holidayProfile, presets, t.holidayBlockValues) : nothing}
+              ${this.priority(d.priority_entity).length ? this.select("holiday_priority", t.holidayPriority, this.priority(d.priority_entity), t.holidayBlockValues) : nothing}
+              ${this.holidayWarnings(d).map((warning) => html`<p class="schedule-warning" role="status">${warning}</p>`)}
+            ` : html`<p>${t.holidayInactive}</p>`}
+          </fieldset>
+          ${sensors(/^(input_boolean|binary_sensor)\./).length ? html`
+            ${this.select("vacation", t.vacation, sensors(/^(input_boolean|binary_sensor)\./), t.none)}
+            ${d.vacation ? this.select("vacation_profile", "Profil", presets, "Profil auswählen") : nothing}` : nothing}
           ${d.vacation && this.priority(d.priority_entity).length ? this.select("vacation_priority", t.vacation + " · " + t.priority, this.priority(d.priority_entity), t.vacationInherit) : nothing}
           <label
             >Kategorie der Automation<input
@@ -1231,8 +1284,8 @@ class Schedule extends LitElement {
       p = this.plan,
       d = this.draft;
     const assigned = this.ids.filter(
-      (id) => p && (this.rooms[id]?.helper === p.id ||
-        (!this.rooms[id] && this.legacy(id).some((member) => this.rooms[member].helper === p.id))),
+      (id) => p && ([id, ...(!this.rooms[id] ? this.legacy(id) : [])].some((target) =>
+        this.rooms[target]?.helper === p.id || this.rooms[target]?.holiday_helper === p.id)),
     );
     const title = d
       ? (

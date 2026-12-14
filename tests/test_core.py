@@ -104,8 +104,8 @@ async def run(folder):
                 p={"helper":helper,"comfort":22,"eco":18,"priority_entity":"input_select.prioritaet","priority":"Normal"}
                 await ws("modern_schedule/configure",climate=eid,profile=p,previous=None)
                 def state(temp,priority):
-                    assert hass.states.get(eid).attributes["temperature"]==temp
-                    assert hass.states.get("input_select.prioritaet").state==priority
+                    assert hass.states.get(eid).attributes["temperature"] == temp, hass.states.get(eid)
+                    assert hass.states.get("input_select.prioritaet").state == priority, hass.states.get("input_select.prioritaet")
                 state(18,"Normal")
                 day=["monday","tuesday","wednesday","thursday","friday","saturday","sunday"][dt_util.now().weekday()]
                 async def block(data):
@@ -199,8 +199,99 @@ async def run(folder):
                 await hass.async_block_till_done();state(23.5,"Hoch")
                 await ws("modern_schedule/configure",False,climate=eid,
                          profile={**inverted,"holiday_inverted":"false"},previous=inverted)
-                await ws("modern_schedule/configure",climate=second,profile=None,previous=other)
-                await ws("modern_schedule/configure",climate=eid,profile=p,previous=inverted)
+
+                async def holiday_plan(name, temperature):
+                    result = await ws("schedule/create", name=name, **{day: [
+                        {"from": "00:00", "to": "24:00", "data": {"ms_temperature": temperature, "ms_priority": "Hoch"}}
+                    ]})
+                    return result["id"]
+
+                holiday = "binary_sensor.feiertag"
+                office_plan = await holiday_plan("Feiertag Büro", 20.5)
+                storage_plan = await holiday_plan("Feiertag Lager", 17.5)
+                holiday_ids = (await ws("modern_schedule/settings"))["entities"]
+                office_schedule = holiday_ids[office_plan]
+                office = {**p, "holiday": holiday, "holiday_helper": office_plan}
+                storage = {**other, "holiday": holiday, "holiday_helper": storage_plan}
+                await ws("modern_schedule/configure", climate=eid, profile=office, previous=inverted)
+                await ws("modern_schedule/configure", climate=second, profile=storage, previous=other)
+                holiday_policy = {**policy, "triggers": [
+                    {"trigger": "state", "entity_id": [holiday_ids[helper], holiday, office_schedule]},
+                    policy["triggers"][1],
+                ], "actions": [{"action": "modern_schedule.apply_room", "data": {
+                    "climate": eid, "source": "{{ trigger.entity_id if trigger is defined and trigger.entity_id is defined else '' }}",
+                }}]}
+                async with session.post(url, headers=auth, json=holiday_policy) as result:
+                    assert result.status == 200, await result.text()
+                await hass.async_block_till_done()
+
+                state(23.5, "Hoch")
+                hass.states.async_set(holiday, "on")
+                await hass.async_block_till_done()
+                state(20.5, "Hoch")
+                assert hass.states.get(second).attributes["temperature"] == 17.5
+
+                # Changes to the regular schedule stay dormant during the holiday, including native triggers.
+                hass.states.async_set(eid, "heat", {**attrs, "temperature": 22.5})
+                await block({"ms_temperature": 24, "ms_priority": "Normal"})
+                state(22.5, "Hoch")
+                await ws("schedule/update", schedule_id=office_plan, name="Feiertag Büro neu", **{day: [
+                    {"from": "00:00", "to": "24:00", "data": {"ms_temperature": 20, "ms_priority": "Hoch"}}
+                ]})
+                await hass.async_block_till_done()
+                state(20, "Hoch")
+
+                overrides = {**office, "holiday_profile": "night", "holiday_priority": "Normal",
+                             "vacation": "input_boolean.urlaub", "vacation_profile": "away", "vacation_priority": "Hoch"}
+                await ws("modern_schedule/configure", climate=eid, profile=overrides, previous=office)
+                state(19, "Normal")
+                hass.states.async_set("input_boolean.urlaub", "on")
+                await hass.async_block_till_done();state(16, "Hoch")
+                hass.states.async_set("input_boolean.urlaub", "off")
+                await hass.async_block_till_done();state(19, "Normal")
+                for missing in ("unavailable", "unknown", None):
+                    if missing is None:
+                        hass.states.async_remove(holiday)
+                    else:
+                        hass.states.async_set(holiday, missing)
+                    await hass.async_block_till_done();state(24, "Normal")
+                    assert hass.states.get(second).attributes["temperature"] == 24
+                    hass.states.async_set(holiday, "on")
+                    await hass.async_block_till_done();state(19, "Normal")
+
+                inverted_plan = {**overrides, "holiday_inverted": True}
+                await ws("modern_schedule/configure", climate=eid, profile=inverted_plan, previous=overrides)
+                state(24, "Normal")
+                hass.states.async_set(holiday, "off")
+                await hass.async_block_till_done();state(19, "Normal")
+                hass.states.async_set(holiday, "on")
+                await hass.async_block_till_done();state(24, "Normal")
+                await ws("modern_schedule/configure", climate=eid, profile=overrides, previous=inverted_plan)
+
+                await ws("schedule/update", schedule_id=office_plan, name="Feiertag Büro neu", **{day: []})
+                await hass.async_block_till_done();state(18, "Normal")
+                await ws("schedule/update", schedule_id=office_plan, name="Feiertag Büro neu", **{day: [
+                    {"from": "00:00", "to": "24:00", "data": {"ms_temperature": 20}}
+                ]})
+                await hass.async_block_till_done();state(19, "Normal")
+                renamed = "schedule.feiertag_buero_neu"
+                await ws("config/entity_registry/update", entity_id=office_schedule, new_entity_id=renamed)
+                await hass.async_block_till_done();state(19, "Normal")
+                assert (await ws("modern_schedule/settings"))["entities"][office_plan] == renamed
+                await ws("schedule/delete", schedule_id=office_plan)
+                await hass.async_block_till_done();state(24, "Normal")
+                assert hass.states.get(second).attributes["temperature"] == 17.5
+                assert (await ws("modern_schedule/profiles"))[eid]["holiday_helper"] == office_plan
+                await ws("modern_schedule/configure", climate=eid, profile=overrides, previous=overrides)
+                state(24, "Normal")
+                assert await hass.config_entries.async_reload(entry.entry_id)
+                await hass.async_block_till_done();state(24, "Normal")
+                hass.states.async_set(holiday, "off")
+                await hass.async_block_till_done();state(24, "Normal")
+                assert hass.states.get(second).attributes["temperature"] == 24
+                await ws("modern_schedule/configure", climate=second, profile=None, previous=storage)
+                await ws("modern_schedule/configure", climate=eid, profile=p, previous=overrides)
+                await ws("schedule/delete", schedule_id=storage_plan)
                 assert await hass.config_entries.async_reload(entry.entry_id)
                 assert (await ws("modern_schedule/profiles"))[eid]==p
                 await ws("schedule/update",name="Heizung Büro",schedule_id=helper,**{day:[]})

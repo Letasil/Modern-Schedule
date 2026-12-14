@@ -91,7 +91,17 @@ Die Schreibweise muss exakt stimmen. Doppelte Einträge und Sonderzeichen vermei
 
 **Prioritäten** · Über **Profile → Priorität anlegen** eine Liste erstellen oder eine vorhandene Liste um eine Option erweitern. Unter **Zuordnen → Prioritätenliste** die passende Liste und anschließend die Raumpriorität wählen. Ein Zeitblock kann die Raumpriorität übernehmen oder eine eigene Option festlegen. Bei mehreren zugeordneten Listen stehen im Block die gemeinsamen Optionen zur Verfügung. Ein YAML-Beispiel steht im Dialog **Priorität anlegen** unter **Hilfe**.
 
-**Feiertag und Urlaub** · Ein binary_sensor kann ein Feiertagsprofil setzen. Standardmäßig gilt `on` als Feiertag. Für einen Arbeitstag-Sensor unter **Zuordnen → Feiertag** den Sensor wählen und **Feiertagssignal umkehren** aktivieren. Dann löst `off` das Feiertagsprofil aus, also auch an arbeitsfreien Wochenendtagen, wenn der Sensor sie so meldet. Für Urlaub sind input_boolean und binary_sensor verfügbar. Urlaub hat Vorrang vor Feiertag und Wochenplan. Die gewählte Blockpriorität gilt auch bei einem Ausnahmeprofil, solange unter **Urlaub · Priorität** keine eigene Option gesetzt ist. Ein fehlender oder nicht verfügbarer Sensor aktiviert keine Ausnahme.
+### Feiertags-Zeitplan
+
+![Feiertagseinstellungen mit Sensor, Feiertags-Zeitplan, Profil und Priorität](docs/holiday-dark.png)
+
+Unter **Räume → Zuordnen → Feiertag** den **Feiertagssensor** auswählen. Danach kann unter **Feiertags-Zeitplan** ein verfügbarer Zeitplan gewählt werden. Die Liste zeigt die Namen der editierbaren Pläne und die zugeordneten Räume, sofern vorhanden. Jedes Heizgerät und jede Heizgruppe kann einen eigenen Feiertags-Zeitplan verwenden.
+
+Bei aktivem Feiertag übernimmt der gewählte Plan sofort mit dem Zeitblock, der gerade gilt. Sobald das Signal endet, gilt wieder der normale Zeitplan. Für einen Arbeitstag-Sensor **Feiertagssignal umkehren** aktivieren. Dann gilt `off` als Feiertag, auch an arbeitsfreien Wochenendtagen. Ein nicht erreichbarer Sensor oder Feiertags-Zeitplan führt zur normalen Planung. Die Raumübersicht zeigt den aktiven Plan und weist auf fehlende Einstellungen hin.
+
+Ein optionales **Feiertagsprofil** überschreibt die Solltemperatur während aktiver Feiertagsblöcke. Außerhalb dieser Blöcke gilt Eco. Wenn nur ein Feiertagsprofil eingestellt ist, gilt es während des gesamten Feiertags. Eine optionale **Feiertagspriorität** gilt, solange der Feiertag aktiv ist. Ohne eigene Auswahl gilt die Block- oder Raumpriorität.
+
+**Urlaub** hat weiterhin Vorrang. Ein Urlaubsprofil kann über einen binären Sensor oder einen Schalter aktiviert werden. Die Raumzuordnung kann zusätzlich eine Urlaubspriorität festlegen.
 
 **Automationen** · Beim Zuordnen wird pro Hauptthermostat oder Heizgruppe eine Automation mit stabiler ID angelegt oder aktualisiert. Der Bereich kommt aus Home Assistant. Für die Kategorie einen vorhandenen Namen auswählen oder einen neuen eingeben. Die Installation benötigt die native Bearbeitung von Automationen mit eingebundener automations.yaml. Bei einem Konflikt mit einer fremden Automation wird der Vorgang abgebrochen.
 

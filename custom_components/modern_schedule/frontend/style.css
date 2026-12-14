@@ -460,6 +460,27 @@ dialog {
   padding: 0.6rem 0.8rem;
   font-size: 0.9rem;
 }
+.holiday-settings {
+  min-width: 0;
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--divider-color, #8886);
+  border-radius: 0.6rem;
+}
+.holiday-settings legend {
+  padding-inline: 0.25rem;
+  font-weight: 600;
+}
+.holiday-settings label:not(.check) {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.schedule-warning {
+  margin: 0.4rem 0;
+  color: var(--warning-color, var(--secondary-text-color));
+  overflow-wrap: anywhere;
+}
 .help-content p {
   margin: 0.3rem 0;
 }

@@ -39,6 +39,8 @@
     const helpers = [
       { name: "Wochentags · Büro", id: "buero" },
       { name: "Empfang", id: "empfang" },
+      { name: "Büro Feiertag", id: "feiertag_buero" },
+      { name: "Nicht editierbar", id: "read_only" },
     ];
     const days = [
       "monday",
@@ -122,9 +124,16 @@
       schedules[key] = "schedule." + key;
       states[schedules[key]] = {
         state: "on",
-        attributes: { next_event: "2026-12-14T08:00:00+01:00" },
+        attributes: { editable: true, next_event: "2026-12-14T08:00:00+01:00" },
       };
     }
+    schedules.feiertag_buero = "schedule.feiertag_buero";
+    states[schedules.feiertag_buero] = {
+      state: "on",
+      attributes: { editable: true, next_event: "2026-12-14T10:00:00+01:00", ms_priority: "Gäste" },
+    };
+    schedules.read_only = "schedule.read_only";
+    states[schedules.read_only] = { state: "on", attributes: { editable: false } };
     states["binary_sensor.feiertag"] = {
       state: "off",
       attributes: { friendly_name: "Feiertag" },
@@ -176,6 +185,16 @@
       states["climate.wohnzimmer_override"].attributes.friendly_name = "Wohnzimmer Override";
       if (new URL(location.href).searchParams.has("legacy")) {
         rooms["climate.wohnzimmer_override"] = { helper: "buero", comfort: 21, eco: 17 };
+      }
+      if (new URL(location.href).searchParams.has("holiday")) {
+        rooms["climate.heizgruppe_buero"] = {
+          ...rooms["climate.buero"],
+          holiday: "binary_sensor.feiertag",
+          holiday_helper: "feiertag_buero",
+          holiday_profile: "night",
+          holiday_priority: "Gäste",
+        };
+        states["binary_sensor.feiertag"].state = "on";
       }
       const sorted = Object.entries(targets).sort(([, a], [, b]) => Number(b.group) - Number(a.group));
       for (const id of Object.keys(targets)) delete targets[id];
