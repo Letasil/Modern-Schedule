@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- Ein Feiertagssensor kann pro Raum zwischen dem regulären Zeitplan und einem eigenen Feiertags-Zeitplan umschalten. Die Auswahl zeigt den Plannamen und die zugeordneten Räume.
+- Feiertagsprofil und Feiertagspriorität lassen sich separat einstellen. Bestehende reine Profilregeln, invertierte Arbeitstag-Sensoren und der Vorrang der Urlaubsregel werden weiterhin unterstützt.
+- Die Raumübersicht zeigt den aktiven Zeitplan und Hinweise, wenn Sensor oder Feiertags-Zeitplan fehlen. In beiden Fällen übernimmt der reguläre Zeitplan.
+
 ## 1.5.0
 
 - Temperaturprofile lassen sich auch über lokale HTTP-Adressen erstellen, bearbeiten und speichern.
