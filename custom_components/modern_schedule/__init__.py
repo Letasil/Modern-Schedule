@@ -335,7 +335,7 @@ async def async_setup_entry(hass, entry):
                    for k, (name,temp) in values.items()}
         hass.config_entries.async_update_entry(entry, options={**entry.options, "presets": presets})
     ctl = Controller(hass, entry)
-    await panel_custom.async_register_panel(hass, frontend_url_path="modern-schedule", webcomponent_name="modern-schedule-panel", sidebar_title="Modern-Schedule", sidebar_icon="mdi:calendar-clock", module_url="/modern_schedule_assets/panel.js?v=1.2.0", require_admin=True)
+    await panel_custom.async_register_panel(hass, frontend_url_path="modern-schedule", webcomponent_name="modern-schedule-panel", sidebar_title="Modern-Schedule", sidebar_icon="mdi:calendar-clock", module_url="/modern_schedule_assets/panel.js?v=1.3.0", require_admin=True)
     hass.data[DOMAIN] = ctl
     ctl.watch()
 
