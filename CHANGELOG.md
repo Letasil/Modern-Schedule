@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+
+- **Wochentag am Feiertag** verwendet die Zeitblöcke eines beliebigen Wochentags im normalen oder separaten Feiertags-Zeitplan. Beispielsweise kann ein Feiertag am Mittwoch das Sonntagsprogramm ausführen.
+- Die Raumübersicht zeigt den verwendeten Wochentag und die nächste Zeitgrenze. Nach Ende des Feiertags übernimmt der normale Kalendertag.
+
 ## 1.6.0
 
 - Ein Feiertagssensor kann pro Raum zwischen dem regulären Zeitplan und einem eigenen Feiertags-Zeitplan umschalten. Die Auswahl zeigt den Plannamen und die zugeordneten Räume.
