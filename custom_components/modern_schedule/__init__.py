@@ -10,18 +10,21 @@ except ImportError:  # Older Home Assistant Core versions
     import voluptuous as vol
 from homeassistant.components import frontend, panel_custom, websocket_api as ws
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.const import EVENT_CORE_CONFIG_UPDATE, EVENT_HOMEASSISTANT_STARTED, EVENT_STATE_REPORTED
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
+from homeassistant.helpers.event import async_track_point_in_utc_time
 
 from .heating import resolve_targets, signature, visible_targets
+from .holiday import WEEKDAYS, project_day
 
 
 DOMAIN = "modern_schedule"
 LOG = logging.getLogger(__name__)
 MISSING = {"unavailable", "unknown"}
 TARGETS_CHANGED = DOMAIN + "_targets_changed"
+HOLIDAY_DAYS_CHANGED = DOMAIN + "_holiday_days_changed"
 
 
 def schedule_entities(hass):
@@ -52,6 +55,9 @@ class Controller:
         self._topology = None
         self._visible = None
         self._schedule_entities = schedule_entities(hass)
+        self._holiday_days = {}
+        self._holiday_timers = {}
+        self._projected_entities = set()
         self.active = True
 
     @property
@@ -108,6 +114,49 @@ class Controller:
             entity_id == self.schedule_entity(profile["helper"]) and not self.holiday_state(holiday_entity)
         )
 
+    def holiday_status(self):
+        return {climate: day.status() for climate, day in self._holiday_days.items()}
+
+    @callback
+    def update_holiday_timer(self, climate, day):
+        previous = self._holiday_days.get(climate)
+        if day == previous and (day is None or climate in self._holiday_timers):
+            return
+        if cancel := self._holiday_timers.pop(climate, None):
+            cancel()
+        if day is None:
+            self._holiday_days.pop(climate, None)
+        else:
+            self._holiday_days[climate] = day
+
+            @callback
+            def at_boundary(_time):
+                self._holiday_timers.pop(climate, None)
+                self.hass.async_create_task(self.apply(climate, day.entity_id))
+
+            self._holiday_timers[climate] = async_track_point_in_utc_time(self.hass, at_boundary, day.next_event)
+        if day != previous:
+            self._projected_entities = {projected.entity_id for projected in self._holiday_days.values()}
+            self.hass.bus.async_fire(HOLIDAY_DAYS_CHANGED)
+
+    @callback
+    def is_projected_schedule(self, data):
+        # An edit to the selected weekday may leave the native entity's current state unchanged.
+        return data["entity_id"] in self._projected_entities
+
+    @callback
+    def schedule_reported(self, event):
+        source = event.data["entity_id"]
+        for climate, day in self._holiday_days.items():
+            if day.entity_id == source:
+                self.hass.async_create_task(self.apply(climate, source))
+
+    @callback
+    def timezone_changed(self, event):
+        if "time_zone" in event.data:
+            for climate in self._holiday_days:
+                self.hass.async_create_task(self.apply(climate))
+
     def watch(self):
         self.stop_watching()
         # Wildcard also catches schedule entity renames and late-loaded entities.
@@ -115,12 +164,19 @@ class Controller:
             self.hass.bus.async_listen("state_changed", self.changed),
             self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self.registry_changed),
             self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self.registry_changed),
+            self.hass.bus.async_listen(EVENT_STATE_REPORTED, self.schedule_reported, event_filter=self.is_projected_schedule),
+            self.hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, self.timezone_changed),
         ))
 
     def stop_watching(self):
         for remove in self.listeners:
             remove()
         self.listeners.clear()
+        for cancel in self._holiday_timers.values():
+            cancel()
+        self._holiday_timers.clear()
+        self._holiday_days.clear()
+        self._projected_entities.clear()
 
     @callback
     def registry_changed(self, event):
@@ -159,9 +215,9 @@ class Controller:
         if recovered and any(p.get("selector") == eid for p in self.entry.options.get("presets", {}).values()):
             self.hass.async_create_task(self.sync_selectors())
         for climate, profile in self.profiles.items():
-            if eid in (profile.get("holiday"), profile.get("vacation")) or (
-                eid.startswith("schedule.") and self.follows_schedule_event(profile, eid)
-            ) or (
+            if eid.startswith("schedule.") and self.follows_schedule_event(profile, eid):
+                self.hass.async_create_task(self.apply(climate, eid))
+            elif eid in (profile.get("holiday"), profile.get("vacation")) or (
                 recovered and (eid in (climate, profile.get("priority_entity")) or
                                climate in (owners.get(eid), visible_owners.get(eid)))
             ):
@@ -191,19 +247,22 @@ class Controller:
         schedule = alternate or (self.hass.states.get(normal) if normal else None)
         if schedule is None or schedule.state not in ("on", "off"):
             return
-        active = schedule.state == "on"
-        attrs = dict(schedule.attributes) if active else {}
+        day = None
+        if holiday and (alternate or not holiday_helper) and (weekday := profile.get("holiday_weekday")):
+            day = project_day(self.hass, schedule.entity_id, weekday)
+        active = bool(day.block) if day else schedule.state == "on"
+        attrs = dict(day.data if day else schedule.attributes) if active else {}
         if vacation:
             attrs = {"ms_profile": profile.get("vacation_profile"),
                      "ms_priority": profile.get("vacation_priority") or attrs.get("ms_priority")}
         elif holiday and (alternate or not holiday_helper):
-            if (active or not alternate) and (preset_id := profile.get("holiday_profile")):
+            if (active or not (alternate or day)) and (preset_id := profile.get("holiday_profile")):
                 attrs.pop("ms_temperature", None)
                 attrs["ms_profile"] = preset_id
             if priority := profile.get("holiday_priority"):
                 attrs["ms_priority"] = priority
         preset = self.entry.options.get("presets", {}).get(attrs.get("ms_profile"))
-        return active, attrs, preset
+        return active, attrs, preset, day
 
     async def sync_selectors(self):
         # Shared helpers can express one value only. Leave conflicts untouched.
@@ -235,10 +294,15 @@ class Controller:
             if source.startswith("schedule.") and not self.follows_schedule_event(profile, source):
                 return
             current = self.effective(climate, profile)
+            day = current[3] if current else None
+            previous = self._holiday_days.get(climate)
+            self.update_holiday_timer(climate, day)
+            if source.startswith("schedule.") and day and day.same_block(previous):
+                return
             await self.sync_selectors()
             if not current:
                 return
-            active, attrs, preset = current
+            active, attrs, preset, _day = current
             controls = self.controls_for(climate)
             default_temperature = preset["temperature"] if preset else profile["comfort"] if active else profile["eco"]
             setpoint = attrs.get("ms_temperature", default_temperature)
@@ -284,6 +348,7 @@ def profiles(hass, connection, msg):
         vol.Optional("holiday"): cv.entity_id,
         vol.Optional("holiday_inverted"): bool,
         vol.Optional("holiday_helper"): str,
+        vol.Optional("holiday_weekday"): vol.In(WEEKDAYS),
         vol.Optional("holiday_profile"): str,
         vol.Optional("holiday_priority"): str,
         vol.Optional("vacation"): cv.entity_id,
@@ -330,6 +395,8 @@ async def configure(hass, connection, msg):
             elif "holiday_priority" in p:
                 raise ValueError("Prioritätsentität fehlt")
             holiday_helper = p.get("holiday_helper")
+            if p.get("holiday_weekday") and not p.get("holiday"):
+                raise ValueError("Feiertagssensor für die Wochentagswahl erforderlich")
             if holiday_helper and holiday_helper != (msg["previous"] or {}).get("holiday_helper"):
                 if not p.get("holiday") or not ctl.holiday_state(ctl.schedule_entity(holiday_helper)):
                     raise ValueError("Gültiger Feiertags-Zeitplan erforderlich")
@@ -343,6 +410,7 @@ async def configure(hass, connection, msg):
     hass.config_entries.async_update_entry(ctl.entry, options={**ctl.entry.options,"profiles": values})
     ctl.update_targets()
     if p is None:
+        ctl.update_holiday_timer(climate, None)
         await ctl.sync_selectors()
     else:
         await ctl.apply(climate)
@@ -396,7 +464,8 @@ async def settings(hass, connection, msg):
         hass.config_entries.async_update_entry(ctl.entry, options={**ctl.entry.options,"presets": presets})
         for climate in ctl.profiles:
             await ctl.apply(climate)
-    connection.send_result(msg["id"], {"presets":presets,"entities":schedule_entities(hass),"targets":ctl.visible[0]})
+    connection.send_result(msg["id"], {"presets":presets,"entities":schedule_entities(hass),
+                                      "targets":ctl.visible[0], "holiday_days":ctl.holiday_status()})
 
 
 @ws.websocket_command({vol.Required("type"): DOMAIN + "/subscribe_targets"})
@@ -414,6 +483,20 @@ def subscribe_targets(hass, connection, msg):
     publish()
 
 
+@ws.websocket_command({vol.Required("type"): DOMAIN + "/subscribe_holiday_days"})
+@ws.require_admin
+@callback
+def subscribe_holiday_days(hass, connection, msg):
+    @callback
+    def publish(_event=None):
+        if ctl := hass.data.get(DOMAIN):
+            connection.send_message(ws.event_message(msg["id"], ctl.holiday_status()))
+
+    connection.subscriptions[msg["id"]] = hass.bus.async_listen(HOLIDAY_DAYS_CHANGED, publish)
+    connection.send_result(msg["id"])
+    publish()
+
+
 async def async_setup(hass, config):
     await hass.http.async_register_static_paths([StaticPathConfig("/modern_schedule_assets", str(Path(__file__).parent / "frontend"), False)])
     ws.async_register_command(hass, settings)
@@ -427,6 +510,7 @@ async def async_setup(hass, config):
     ws.async_register_command(hass, profiles)
     ws.async_register_command(hass, configure)
     ws.async_register_command(hass, subscribe_targets)
+    ws.async_register_command(hass, subscribe_holiday_days)
     return True
 
 

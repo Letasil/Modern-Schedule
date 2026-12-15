@@ -2,7 +2,10 @@
 import asyncio
 import shutil
 import tempfile
+from datetime import datetime
 from pathlib import Path
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
 from aiohttp import ClientSession
 from homeassistant import bootstrap, loader
 from homeassistant.core import HomeAssistant
@@ -292,6 +295,57 @@ async def run(folder):
                 await ws("modern_schedule/configure", climate=second, profile=None, previous=storage)
                 await ws("modern_schedule/configure", climate=eid, profile=p, previous=overrides)
                 await ws("schedule/delete", schedule_id=storage_plan)
+
+                # The Sunday blocks run at Wednesday's local clock times.
+                from custom_components import modern_schedule
+                from custom_components.modern_schedule import holiday as holiday_day
+
+                zone = ZoneInfo("Europe/Berlin")
+                clock = datetime(2026, 12, 16, 8, 55, tzinfo=zone)
+                pending = {}
+
+                def track_boundary(_hass, action, when):
+                    pending[when] = action
+                    return lambda: pending.pop(when, None)
+
+                def sunday(temperature):
+                    return [{"from": "09:00", "to": "11:00", "data": {"ms_temperature": temperature, "ms_priority": "Hoch"}}]
+
+                week_plan = (await ws("schedule/create", name="Sonntagsblöcke", sunday=sunday(20.5)))["id"]
+                mapped = {**p, "holiday": holiday, "holiday_helper": week_plan, "holiday_weekday": "sunday"}
+                with patch.object(holiday_day, "now", lambda: clock), patch.object(modern_schedule, "async_track_point_in_utc_time", track_boundary):
+                    await ws("modern_schedule/configure", climate=eid, profile=mapped, previous=p)
+                    state(24, "Normal")
+                    hass.states.async_set(holiday, "on")
+                    await hass.async_block_till_done();state(18, "Normal")
+                    projected = (await ws("modern_schedule/settings"))["holiday_days"][eid]
+                    assert projected["weekday"] == "sunday" and projected["state"] == "off"
+                    day_subscription = seq + 1
+                    await ws("modern_schedule/subscribe_holiday_days")
+                    snapshot = await asyncio.wait_for(sock.receive_json(), timeout=10)
+                    assert snapshot["id"] == day_subscription and snapshot["event"][eid] == projected
+                    clock = clock.replace(hour=9, minute=0)
+                    pending.pop(clock)(clock)
+                    await hass.async_block_till_done();state(20.5, "Hoch")
+                    snapshot = await asyncio.wait_for(sock.receive_json(), timeout=10)
+                    assert snapshot["id"] == day_subscription and snapshot["event"][eid]["state"] == "on"
+                    await ws("unsubscribe_events", subscription=day_subscription)
+                    await ws("schedule/update", schedule_id=week_plan, name="Sonntagsblöcke", sunday=sunday(21.5))
+                    await hass.async_block_till_done();state(21.5, "Hoch")
+
+                    regular = {**p, "helper": week_plan, "holiday": holiday, "holiday_weekday": "sunday"}
+                    await ws("modern_schedule/configure", climate=eid, profile=regular, previous=mapped)
+                    state(21.5, "Hoch")
+                    clock = clock.replace(hour=11)
+                    pending.pop(clock)(clock)
+                    await hass.async_block_till_done();state(18, "Normal")
+                    await ws("modern_schedule/configure", climate=eid, profile=mapped, previous=regular)
+                    hass.states.async_set(holiday, "off")
+                    await hass.async_block_till_done();state(24, "Normal")
+                    assert not pending and not (await ws("modern_schedule/settings"))["holiday_days"]
+                    await ws("modern_schedule/configure", False, climate=eid, profile={**mapped,"holiday_weekday":"weekend"}, previous=mapped)
+                    await ws("modern_schedule/configure", climate=eid, profile=p, previous=mapped)
+                await ws("schedule/delete", schedule_id=week_plan)
                 assert await hass.config_entries.async_reload(entry.entry_id)
                 assert (await ws("modern_schedule/profiles"))[eid]==p
                 await ws("schedule/update",name="Heizung Büro",schedule_id=helper,**{day:[]})

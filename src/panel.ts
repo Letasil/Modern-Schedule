@@ -1,5 +1,5 @@
 import { LitElement, html, nothing } from "lit";
-import type { Hass, HeatingTarget } from "./native";
+import type { Hass, HeatingTarget, State } from "./native";
 import { area } from "./area";
 import "./editor";
 import { Help, helpText, priorityExample, priorityHelp, profileExample, profileHelp, type HelpKey } from "./help";
@@ -14,6 +14,8 @@ import {
 } from "../custom_components/modern_schedule/frontend/week.js";
 declare const __VERSION__: string;
 type Data = Record<string, any>;
+type HolidayDay = State & { entity_id: string; weekday: string };
+const englishDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const labels = {
   de: {
     plan: "Zeitplan",
@@ -51,6 +53,8 @@ const labels = {
     holiday: "Feiertag",
     holidaySensor: "Feiertagssensor",
     holidaySchedule: "Feiertags-Zeitplan",
+    holidayWeekday: "Wochentag am Feiertag",
+    holidayCalendarDay: "Aktueller Wochentag",
     holidayProfile: "Feiertagsprofil",
     holidayPriority: "Feiertagspriorität",
     holidayNormal: "Normalen Zeitplan verwenden",
@@ -109,6 +113,8 @@ const labels = {
     holiday: "Holiday",
     holidaySensor: "Holiday sensor",
     holidaySchedule: "Holiday schedule",
+    holidayWeekday: "Weekday to use on holidays",
+    holidayCalendarDay: "Current weekday",
     holidayProfile: "Holiday temperature profile",
     holidayPriority: "Holiday priority",
     holidayNormal: "Use the regular schedule",
@@ -162,9 +168,12 @@ class Schedule extends LitElement {
   entities: Data = {};
   categories: Data[] = [];
   targets?: Record<string, HeatingTarget>;
+  holidayDays: Record<string, HolidayDay> = {};
   loaded = false;
   private unsubscribe?: () => void;
   private unsubscribeTargets?: () => void;
+  private unsubscribeHolidayDays?: () => void;
+  private holidayRevision = 0;
   private help?: Help;
   private generation = 0;
   private timer?: number;
@@ -284,6 +293,7 @@ class Schedule extends LitElement {
     this.generation++;
     this.unsubscribe?.();
     this.unsubscribeTargets?.();
+    this.unsubscribeHolidayDays?.();
     this.help?.hide();
     clearInterval(this.timer);
     clearTimeout(this.dragTimer);
@@ -325,6 +335,19 @@ class Schedule extends LitElement {
         else unsubscribe();
       })
       .catch(() => { /* An older backend still returns the normal schedule data. */ });
+    this.hass.connection
+      ?.subscribeMessage<Record<string, HolidayDay>>((days) => {
+        if (generation === this.generation) {
+          this.holidayRevision++;
+          this.holidayDays = days;
+          this.requestUpdate();
+        }
+      }, { type: "modern_schedule/subscribe_holiday_days" })
+      .then((unsubscribe) => {
+        if (generation === this.generation) this.unsubscribeHolidayDays = unsubscribe;
+        else unsubscribe();
+      })
+      .catch(() => { /* Older versions still expose their regular schedule state. */ });
   }
   fail(e: any) {
     this.error = e?.message || String(e);
@@ -345,6 +368,7 @@ class Schedule extends LitElement {
     }
   }
   async refresh() {
+    const holidayRevision = this.holidayRevision;
     const [plans, rooms, settings, categories] = await Promise.all([
       this.ws("schedule/list"),
       this.ws("modern_schedule/profiles"),
@@ -356,6 +380,7 @@ class Schedule extends LitElement {
     this.entities = settings.entities;
     this.targets = settings.targets;
     this.presets = settings.presets;
+    if (this.holidayRevision === holidayRevision) this.holidayDays = settings.holiday_days ?? {};
     this.pick(this.selector);
     this.categories = categories;
     if (!this.plan) this.active = plans[0]?.id || "";
@@ -609,19 +634,27 @@ class Schedule extends LitElement {
     if (profile.holiday_helper && !this.validHolidaySchedule(profile.holiday_helper)) warnings.push(this.t.holidayScheduleMissing);
     return warnings;
   }
-  scheduleContext(profile?: Data) {
+  scheduleContext(room: string) {
+    const profile = this.rooms[room];
     const vacation = this.hass.states[profile?.vacation]?.state === "on";
     const holiday = !vacation && this.hass.states[profile?.holiday]?.state === (profile?.holiday_inverted ? "off" : "on");
     const alternate = Boolean(holiday && profile?.holiday_helper && this.validHolidaySchedule(profile.holiday_helper));
     const id = alternate ? profile?.holiday_helper : profile?.helper;
-    return { id, vacation, holiday, alternate, state: this.hass.states[this.entities[id]] };
+    const savedDay = this.holidayDays[room];
+    const day = holiday && (alternate || !profile?.holiday_helper) && savedDay?.entity_id === this.entities[id]
+      && savedDay?.weekday === profile?.holiday_weekday
+      ? savedDay : undefined;
+    return { id, vacation, holiday, alternate, day, state: day ?? this.hass.states[this.entities[id]] };
+  }
+  weekdayLabel(day: string) {
+    return (this.language === "en" ? englishDays : names)[days.indexOf(day)];
   }
   status(id: string, context: ReturnType<Schedule["scheduleContext"]>) {
     const p = this.rooms[id], s = context.state, attr = s?.attributes || {};
     if (!p) return this.legacy(id).length ? this.t.legacy : this.t.unassigned;
     if (!s || !["on", "off"].includes(s.state)) return this.t.missing;
     if (context.vacation) return this.presets[p.vacation_profile]?.name || this.t.missing;
-    if (context.holiday && (!p.holiday_helper || (context.alternate && s.state === "on")) && this.presets[p.holiday_profile])
+    if (context.holiday && (!(p.holiday_helper || context.day) || ((context.alternate || context.day) && s.state === "on")) && this.presets[p.holiday_profile])
       return this.presets[p.holiday_profile].name;
     return s.state === "off"
       ? "Eco"
@@ -649,10 +682,10 @@ class Schedule extends LitElement {
               const p = this.rooms[id],
                 group = this.targets?.[id]?.group,
                 legacy = p ? [] : this.legacy(id),
-                oldPlans = [...new Set(legacy.map((member) => this.scheduleContext(this.rooms[member]).id))],
-                context = this.scheduleContext(p),
+                oldPlans = [...new Set(legacy.map((member) => this.scheduleContext(member).id))],
+                context = this.scheduleContext(id),
                 plan = this.plans.find((x) => x.id === (context.id || (oldPlans.length === 1 ? oldPlans[0] : undefined))),
-                next = this.hass.states[this.entities[plan?.id || ""]]?.attributes.next_event;
+                next = (context.day ?? this.hass.states[this.entities[plan?.id || ""]])?.attributes.next_event;
               const options = this.priority(p?.priority_entity);
               const warnings = p ? this.holidayWarnings(p) : [];
               const missing = [
@@ -680,7 +713,7 @@ class Schedule extends LitElement {
                   }}
                 >
                   <small
-                    >${group ? this.t.group + " · " : ""}${this.name(id)} · ${context.alternate ? this.t.holiday + " · " : ""}${plan?.name || this.t.assign}</small
+                    >${group ? this.t.group + " · " : ""}${this.name(id)} · ${context.alternate || context.day ? this.t.holiday + " · " : ""}${plan?.name || this.t.assign}${context.day ? " · " + this.weekdayLabel(context.day.weekday) : ""}</small
                   ><strong
                     >${this.reading(id, "current_temperature")}</strong
                   >
@@ -932,6 +965,7 @@ class Schedule extends LitElement {
         p.holiday = d.holiday;
         if (d.holiday_inverted) p.holiday_inverted = true;
         if (d.holiday_helper) p.holiday_helper = d.holiday_helper;
+        if (d.holiday_weekday) p.holiday_weekday = d.holiday_weekday;
         if (this.presets[d.holiday_profile]) p.holiday_profile = d.holiday_profile;
         if (p.priority_entity && d.holiday_priority) p.holiday_priority = d.holiday_priority;
       }
@@ -1049,6 +1083,7 @@ class Schedule extends LitElement {
                 @change=${(event: Event) => d.holiday_inverted = (event.target as HTMLInputElement).checked} />
               ${t.holidayInverted}</label>
               ${this.select("holiday_helper", t.holidaySchedule, this.holidaySchedules(), t.holidayNormal, t.missing)}
+              ${this.select("holiday_weekday", t.holidayWeekday, days.map((day) => [day, this.weekdayLabel(day)]), t.holidayCalendarDay)}
               ${presets.length ? this.select("holiday_profile", t.holidayProfile, presets, t.holidayBlockValues) : nothing}
               ${this.priority(d.priority_entity).length ? this.select("holiday_priority", t.holidayPriority, this.priority(d.priority_entity), t.holidayBlockValues) : nothing}
               ${this.holidayWarnings(d).map((warning) => html`<p class="schedule-warning" role="status">${warning}</p>`)}

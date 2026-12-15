@@ -115,10 +115,13 @@ async function check(browser, profile, engine) {
     await eco.fill("18,5");
     const holidaySensor = dialog.getByLabel("Feiertagssensor", { exact: true });
     const holidaySchedule = dialog.getByLabel("Feiertags-Zeitplan", { exact: true });
+    const holidayWeekday = dialog.getByLabel("Wochentag am Feiertag", { exact: true });
     const holidayProfile = dialog.getByLabel("Feiertagsprofil", { exact: true });
     const holidayPriority = dialog.getByLabel("Feiertagspriorität", { exact: true });
     assert.equal(await holidaySchedule.count(), 0);
     await holidaySensor.selectOption("binary_sensor.arbeitstag");
+    assert.equal(await holidayWeekday.inputValue(), "");
+    assert.equal(await holidayWeekday.locator("option").count(), 8);
     await click(dialog.getByRole("checkbox", { name: "Feiertagssignal umkehren", exact: true }));
     assert.equal(await holidaySchedule.locator("option[value=empfang]").textContent(), "Empfang · Empfang");
     assert.equal(await holidaySchedule.locator("option[value=read_only]").count(), 0);
@@ -128,6 +131,7 @@ async function check(browser, profile, engine) {
     assert.match(await tooltip().innerText(), /der Feiertag endet oder der Zeitplan fehlt/);
     await clickButton("Hilfe", dialog);
     await holidaySchedule.selectOption("feiertag_buero");
+    await holidayWeekday.selectOption("sunday");
     await holidayProfile.selectOption("night");
     const prioritySource = dialog.getByLabel("Prioritätenliste", { exact: true });
     assert.doesNotMatch(await prioritySource.innerText(), /input[_ ]select/i);
@@ -143,6 +147,7 @@ async function check(browser, profile, engine) {
     assert.equal(saved.holiday_inverted, true);
     assert.equal(saved.holiday, "binary_sensor.arbeitstag");
     assert.equal(saved.holiday_helper, "feiertag_buero");
+    assert.equal(saved.holiday_weekday, "sunday");
     assert.equal(saved.holiday_profile, "night");
     assert.equal(saved.holiday_priority, "Gäste");
     assert.equal(saved.priority, "Standard");
@@ -150,7 +155,16 @@ async function check(browser, profile, engine) {
     await page.waitForFunction(() => fixture.rooms["climate.heizgruppe_buero"].priority === "Frostschutz");
     assert.match(await group.innerText(), /Nacht/);
     const summary = group.locator(".summary");
-    assert.match(await summary.innerText(), /Feiertag · Büro Feiertag/);
+    assert.match(await summary.innerText(), /Feiertag · Büro Feiertag · Sonntag/);
+    await read(() => {
+      fixture.holidayDays["climate.heizgruppe_buero"].state = "off";
+      fixture.publishHolidayDays();
+    });
+    await summary.getByText(/Eco/).waitFor();
+    await read(() => {
+      fixture.holidayDays["climate.heizgruppe_buero"].state = "on";
+      fixture.publishHolidayDays();
+    });
     await click(summary);
     assert.equal(await card.locator(".plans").inputValue(), "feiertag_buero");
     await clickButton("Räume");
@@ -163,6 +177,7 @@ async function check(browser, profile, engine) {
     const alternate = await read(() => fixture.states["schedule.feiertag_buero"]);
     await publishState("binary_sensor.arbeitstag", { ...workday, state: "on" });
     await summary.getByText(/Wochentags · Büro/).waitFor();
+    assert.doesNotMatch(await summary.innerText(), /Sonntag/);
     await publishState("binary_sensor.arbeitstag", null);
     await group.getByText(/Der Feiertagssensor ist nicht verfügbar/).waitFor();
     await clickButton("Zuordnen", group);
@@ -181,6 +196,11 @@ async function check(browser, profile, engine) {
     await summary.getByText(/Feiertag · Büro Feiertag/).waitFor();
     const trigger = await read(() => fixture.automations["config/automation/config/modern_schedule_heizgruppe_buero"].triggers[0]);
     assert.ok(trigger.entity_id.includes("schedule.feiertag_buero"));
+    await clickButton("Zuordnen", group);
+    await holidaySchedule.selectOption("");
+    assert.equal(await holidayWeekday.inputValue(), "sunday");
+    await submit();
+    await summary.getByText(/Feiertag · Wochentags · Büro · Sonntag/).waitFor();
     assert.ok(await read(() => fixture.rooms["climate.buero"]));
     assert.ok(await read(() => Object.keys(fixture.automations).some((key) => key.endsWith("/modern_schedule_heizgruppe_buero"))));
 

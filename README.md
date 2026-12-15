@@ -99,6 +99,8 @@ Unter **Räume → Zuordnen → Feiertag** den **Feiertagssensor** auswählen. D
 
 Bei aktivem Feiertag übernimmt der gewählte Plan sofort mit dem Zeitblock, der gerade gilt. Sobald das Signal endet, gilt wieder der normale Zeitplan. Für einen Arbeitstag-Sensor **Feiertagssignal umkehren** aktivieren. Dann gilt `off` als Feiertag, auch an arbeitsfreien Wochenendtagen. Ein nicht erreichbarer Sensor oder Feiertags-Zeitplan führt zur normalen Planung. Die Raumübersicht zeigt den aktiven Plan und weist auf fehlende Einstellungen hin.
 
+Unter **Wochentag am Feiertag** kannst du zum Beispiel **Sonntag** wählen. Fällt der Feiertag auf einen Mittwoch, gelten dann am Mittwoch die Sonntagsblöcke zur jeweiligen lokalen Uhrzeit. Die Tagesauswahl bezieht sich auf den gewählten Feiertags-Zeitplan oder auf den normalen Plan, wenn kein eigener Plan gewählt ist. Die Vorgabe **Aktueller Wochentag** übernimmt den tatsächlichen Kalendertag.
+
 Ein optionales **Feiertagsprofil** überschreibt die Solltemperatur während aktiver Feiertagsblöcke. Außerhalb dieser Blöcke gilt Eco. Wenn nur ein Feiertagsprofil eingestellt ist, gilt es während des gesamten Feiertags. Eine optionale **Feiertagspriorität** gilt, solange der Feiertag aktiv ist. Ohne eigene Auswahl gilt die Block- oder Raumpriorität.
 
 **Urlaub** hat weiterhin Vorrang. Ein Urlaubsprofil kann über einen binären Sensor oder einen Schalter aktiviert werden. Die Raumzuordnung kann zusätzlich eine Urlaubspriorität festlegen.
