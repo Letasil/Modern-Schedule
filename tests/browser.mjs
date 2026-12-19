@@ -76,6 +76,26 @@ async function check(browser, profile, engine) {
     assert.match(displayed[1], /Heizgruppe\s*·\s*Flur/);
     assert.match(displayed[2], /Heizkörper Empfang/);
     assert.match(await group.innerText(), /Bestehende Zuordnungen · 2/);
+    assert.equal(await byButton("Zuordnen").count(), 0);
+    const setReceptionArea = (area_id) => read((area) => {
+      const { hass } = fixture.card;
+      fixture.card.hass = { ...hass, entities: { ...hass.entities, "climate.empfang": { area_id: area } } };
+    }, area_id);
+    const closeAssignment = async () => {
+      await click(dialog.getByRole("button", { name: /Schließt den Dialog/ }));
+      await formDone();
+    };
+    await setReceptionArea("buero");
+    await clickButton("Einstellungen · Heizkörper Empfang", group);
+    assert.equal(await dialog.getByLabel("Steuernder Thermostat", { exact: true }).inputValue(), "climate.empfang");
+    await closeAssignment();
+    await setReceptionArea("");
+    const withoutRoom = card.locator("details").filter({ hasText: "Geräte ohne Raum" });
+    await click(withoutRoom.locator("summary"));
+    await clickButton("Einstellungen · Heizkörper Empfang", withoutRoom);
+    assert.equal(await dialog.getByLabel("Steuernder Thermostat", { exact: true }).inputValue(), "climate.empfang");
+    await closeAssignment();
+    await setReceptionArea("empfang");
     assert.ok(await allHaveHelp(card));
     await clickButton("Ausgeblendete Zuordnungen");
     assert.ok(await allHaveHelp(dialog));
@@ -103,12 +123,13 @@ async function check(browser, profile, engine) {
       await checkHelp(card, /Thermostate und Heizgruppen/);
     }
 
-    await clickButton("Zuordnen", group);
+    await clickButton("Einstellungen · Büro", group);
     assert.match(await dialog.innerText(), /gesamte Heizgruppe/);
     assert.ok(await allHaveHelp(dialog));
     await checkHelp(dialog, /Standardtemperaturen/);
     const comfort = dialog.getByLabel("Komfort · °C", { exact: true });
     const eco = dialog.getByLabel("Eco · °C", { exact: true });
+    assert.equal(await dialog.getByRole("slider").count(), 0);
     assert.equal(await comfort.inputValue(), "22,0");
     await click(dialog.getByRole("button", { name: /Erhöht den Sollwert/ }).first());
     assert.equal(await comfort.inputValue(), "22,5");
@@ -180,7 +201,7 @@ async function check(browser, profile, engine) {
     assert.doesNotMatch(await summary.innerText(), /Sonntag/);
     await publishState("binary_sensor.arbeitstag", null);
     await group.getByText(/Der Feiertagssensor ist nicht verfügbar/).waitFor();
-    await clickButton("Zuordnen", group);
+    await clickButton("Einstellungen · Büro", group);
     assert.equal(await holidaySensor.locator("option:checked").isDisabled(), true);
     assert.equal(await holidaySchedule.inputValue(), "feiertag_buero");
     await submit();
@@ -189,14 +210,14 @@ async function check(browser, profile, engine) {
     await publishState("schedule.feiertag_buero", null);
     await group.getByText(/Der Feiertags-Zeitplan ist nicht verfügbar/).waitFor();
     await summary.getByText(/Wochentags · Büro/).waitFor();
-    await clickButton("Zuordnen", group);
+    await clickButton("Einstellungen · Büro", group);
     assert.equal(await holidaySchedule.locator("option:checked").isDisabled(), true);
     await submit();
     await publishState("schedule.feiertag_buero", alternate);
     await summary.getByText(/Feiertag · Büro Feiertag/).waitFor();
     const trigger = await read(() => fixture.automations["config/automation/config/modern_schedule_heizgruppe_buero"].triggers[0]);
     assert.ok(trigger.entity_id.includes("schedule.feiertag_buero"));
-    await clickButton("Zuordnen", group);
+    await clickButton("Einstellungen · Büro", group);
     await holidaySchedule.selectOption("");
     assert.equal(await holidayWeekday.inputValue(), "sunday");
     await submit();
@@ -205,7 +226,7 @@ async function check(browser, profile, engine) {
     assert.ok(await read(() => Object.keys(fixture.automations).some((key) => key.endsWith("/modern_schedule_heizgruppe_buero"))));
 
     const hallway = card.locator("article").filter({ hasText: "Heizgruppe · Flur" });
-    await clickButton("Zuordnen", hallway);
+    await clickButton("Einstellungen · Flur", hallway);
     await dialog.getByLabel("Zeitplan", { exact: true }).selectOption("empfang");
     await dialog.getByLabel("Komfort · °C", { exact: true }).fill("20,5");
     await submit();
@@ -252,7 +273,8 @@ async function check(browser, profile, engine) {
     assert.deepEqual(await blockData(), { ms_profile: "comfort", ms_priority: "Frostschutz" });
     await click(monday.locator(".block"));
     await click(override);
-    await dialog.getByRole("slider").fill("20.5");
+    assert.equal(await dialog.getByRole("slider").count(), 0);
+    await custom.fill("20,5");
     await submit();
     assert.match(await monday.innerText(), /20,5 °C/);
 
@@ -306,6 +328,7 @@ async function check(browser, profile, engine) {
     await clickButton("Profile");
     await clickButton("Profil anlegen");
     await checkHelp(dialog, /wiederverwendbares Temperaturprofil/);
+    assert.equal(await dialog.getByRole("slider").count(), 0);
     await dialog.getByLabel("Name", { exact: true }).fill("Genau");
     await dialog.getByLabel("Temperatur · °C", { exact: true }).fill("19,7");
     await submit();
@@ -400,7 +423,8 @@ async function check(browser, profile, engine) {
     await click(dialog.getByRole("button", { name: /Closes the dialog/ }));
     await formDone();
     await clickButton("Rooms");
-    await clickButton("Assign", group);
+    assert.equal(await byButton("Assign").count(), 0);
+    await clickButton("Settings · Büro", group);
     await dialog.getByLabel("Controlling thermostat", { exact: true }).waitFor();
     assert.equal(await dialog.getByLabel("Comfort · °C", { exact: true }).inputValue(), "22.5");
     assert.equal(await dialog.getByLabel("Weekday to use on holidays", { exact: true }).locator("option:checked").textContent(), "Sunday");

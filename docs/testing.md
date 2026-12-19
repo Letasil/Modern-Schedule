@@ -1,5 +1,12 @@
 # Prüfmatrix
 
+## 1.7.2
+
+- Ein Home-Assistant-Test setzt am Thermostat manuell 20,5 °C und wechselt ausschließlich die Raumpriorität. Er reproduziert in 1.7.1 das Zurücksetzen auf 22 °C. In 1.7.2 bleibt der manuelle Sollwert bestehen, bis ein Zeitblock regulär einen neuen Wert vorgibt.
+- Die Desktop- und Mobil-Browsermatrix prüft direkte Dezimaleingaben, Plus/Minus und die Dialoge für Raumwerte, Zeitblöcke und Temperaturprofile ohne Schieberegler. Die Prioritätenliste blendet bereits verknüpfte Profilhelfer aus. Die Profilhilfe und ihr Beispiel sind weiterhin erreichbar.
+- Die Einstellungen öffnen sich über das Zahnrad, auch für mehrere Geräte im selben Raum und Geräte ohne Raum. Der Browsertest prüft beide Fälle und die Raumübersicht ohne zusätzliche Zuordnungsschaltflächen.
+- Für den Upgrade-Test wird das veröffentlichte HACS-Paket 1.7.1 mit gespeicherten Zuordnungen auf 1.7.2 aktualisiert. Der echte Lovelace-Editor prüft nach dem Neustart Speicherung, Feiertagsumschaltung und die unabhängige Raumpriorität.
+
 ## 1.7.1
 
 - `npm run build` und `npm test` prüfen den TypeScript-Build, die erzeugten Ressourcen, Zeitgrenzen, Verschieben von Blöcken und die Eingabe von Dezimaltemperaturen.

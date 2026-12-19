@@ -115,6 +115,13 @@ async def run(folder):
                     await ws("schedule/update",name="Heizung Büro",schedule_id=helper,**{day:[{"from":"00:00","to":"24:00","data":data}]})
                     await hass.async_block_till_done()
                 await block({});state(22,"Normal")
+                # Changing a room priority must preserve a manual thermostat setpoint.
+                await hass.services.async_call("climate", "set_temperature", {"entity_id": eid, "temperature": 20.5}, blocking=True)
+                priority_only = {**p, "priority": "Hoch"}
+                await ws("modern_schedule/configure", climate=eid, profile=priority_only, previous=p)
+                state(20.5, "Hoch")
+                await ws("modern_schedule/configure", climate=eid, profile=p, previous=priority_only)
+                state(20.5, "Normal")
                 await block({"ms_temperature":23.5,"ms_priority":"Hoch"});state(23.5,"Hoch")
                 await block({"ms_profile":"comfort","ms_temperature":21.5,"ms_priority":"Normal"});state(21.5,"Normal")
                 await block({"ms_profile":"comfort","ms_temperature":21.5,"ms_priority":"Hoch"});state(21.5,"Hoch")

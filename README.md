@@ -1,8 +1,8 @@
-# Modern-Schedule 1.7.1
+# Modern-Schedule 1.7.2
 
 Modern-Schedule ist eine Heizungssteuerung von [SmartSphere](https://www.smart-sphere.eu/) für Home Assistant. Eine Lovelace-Karte verbindet die Raumübersicht mit der Wochenplanung. Die Integration führt die Temperaturwechsel auch bei geschlossenem Browser aus.
 
-**[Modern-Schedule v1.7.1 herunterladen](https://github.com/Letasil/Modern-Schedule/releases/download/v1.7.1/modern_schedule.zip)**
+**[Modern-Schedule v1.7.2 herunterladen](https://github.com/Letasil/Modern-Schedule/releases/download/v1.7.2/modern_schedule.zip)**
 
 ![Wochenplan mit Komfort- und Nachtblöcken](docs/week-dark.png)
 
@@ -26,7 +26,7 @@ Die Beispielinstallation zeigt zuerst die Heizgruppen für Büro und Flur. Danac
 
 1. Den Inhalt des Release-Anhangs **modern_schedule.zip** in **custom_components/modern_schedule/** entpacken.
 2. Home Assistant neu starten. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Modern-Schedule** auswählen. Für die Bearbeitung ist ein Administratorkonto erforderlich.
-3. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/modern_schedule_assets/panel.js?v=1.7.1` als JavaScript-Modul hinzufügen. Die Ressourcenverwaltung setzt gegebenenfalls den erweiterten Benutzermodus voraus.
+3. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/modern_schedule_assets/panel.js?v=1.7.2` als JavaScript-Modul hinzufügen. Die Ressourcenverwaltung setzt gegebenenfalls den erweiterten Benutzermodus voraus.
 4. Eine manuelle Karte hinzufügen. Die gleiche Oberfläche ist auch über die Seitenleiste erreichbar.
 
 ```yaml
@@ -44,7 +44,7 @@ Mit **Neu** einen nativen Home-Assistant-Zeitplan erstellen. Alternativ einen vo
 
 Für jeden Bereich erscheint eine Raumkarte. Über das **Zahnrad** wählst du den steuernden Thermostat oder die Gruppe anhand von Name und ID. Ein Wechsel überträgt den Plan. Bereits aktive weitere Geräte bleiben auf der Karte sichtbar. **Weiteren Thermostat einrichten** lässt bestehende Zuordnungen bestehen. **Geräte ohne Raum** listet nicht zugeordnete Heizungen. Die Raumwahl ändert bei registrierten Geräten den Gerätebereich und damit auch den Bereich der Entitäten ohne eigene Zuordnung. Ohne Gerät wird die Entität zugeordnet. Vor dem Umstieg die konkurrierende RoomMind-Steuerung des betroffenen Thermostats deaktivieren.
 
-Unter **Räume → Zuordnen** für ein physikalisches Thermostat oder eine Heizgruppe einen Helfer auswählen. Die Auswahl **Neuen Helfer erstellen** erzeugt bei Bedarf einen Zeitplan. Mehrere unabhängige Heizgeräte können denselben Helfer verwenden. Die Anzeige nutzt die Bereichszuordnung der Entität und ersatzweise die des Geräts. Heizgeräte benötigen einen einzelnen Sollwert und einen Heizmodus.
+Unter **Räume → Zahnrad** für ein physikalisches Thermostat oder eine Heizgruppe einen Helfer auswählen. Die Auswahl **Neuen Helfer erstellen** erzeugt bei Bedarf einen Zeitplan. Mehrere unabhängige Heizgeräte können denselben Helfer verwenden. Sind mehrere Steuerziele in einem Raum sichtbar, hat jedes sein eigenes Zahnrad. Die Anzeige nutzt die Bereichszuordnung der Entität und ersatzweise die des Geräts. Heizgeräte benötigen einen einzelnen Sollwert und einen Heizmodus.
 
 Modern-Schedule erkennt Geräte anhand der Entitäts- und Geräteregistry von Home Assistant. Die Karte berücksichtigt die Integration, das registrierte Gerät und dessen Kennungen, gegebenenfalls auch Hersteller und Modell. Virtuelle Thermostate, Template-Entitäten, RoomMind-Räume und Overrides sowie Hilfs- und Proxy-Entitäten werden aus der normalen Auswahl ausgeblendet. Eine Climate-Entität ohne belastbare Gerätezuordnung bleibt ebenfalls ausgeblendet.
 
@@ -62,7 +62,7 @@ Die [Prüfmatrix](docs/testing.md) beschreibt die automatisierten Tests und ihre
 
 **Profile** · Komfort, Eco, Nacht, Abwesend und Frostschutz stehen als bearbeitbare Profile bereit. Eigene Profile lassen sich anlegen, bearbeiten und nach dem Entfernen aller Verwendungen löschen. Die Raumwerte für Komfort und Eco bleiben individuell konfigurierbar.
 
-**Temperaturen** · Sollwerte lassen sich mit einer Nachkommastelle eingeben. Regler und Plus/Minus verändern den Sollwert in Schritten von 0,5 Grad. Die Anzeige verwendet das Dezimaltrennzeichen deiner Home-Assistant-Sprache. Gespeichert wird ein Zahlenwert. Bereits gespeicherte Werte mit höherer Genauigkeit werden beim Upgrade übernommen.
+**Temperaturen** · Sollwerte lassen sich mit einer Nachkommastelle eingeben. Mit **−** und **+** änderst du den Sollwert in Schritten von 0,5 Grad. Die Anzeige verwendet das Dezimaltrennzeichen deiner Home-Assistant-Sprache. Gespeichert wird ein Zahlenwert. Bereits gespeicherte Werte mit höherer Genauigkeit werden beim Upgrade übernommen.
 
 **Bedienhilfe** · Zeige mit der Maus auf ein Bedienelement oder fokussiere es per Tastatur, um seine Erklärung zu lesen. **Hilfe** zeigt Informationen zur aktuellen Ansicht oder zum Dialog. Bei geöffneter Hilfe kannst du auch auf dem Touchscreen auf ein Bedienelement tippen, um seine Erklärung zu lesen. Tippe erneut auf **Hilfe**, um weiterzuarbeiten. Beschriftungen und Hilfe folgen der deutschen oder englischen Sprache von Home Assistant. Die Namen deiner Räume, Zeitpläne und Profile werden so angezeigt, wie du sie gespeichert hast.
 
@@ -87,15 +87,15 @@ input_select:
       - Urlaub
 ```
 
-Die Schreibweise muss exakt stimmen. Doppelte Einträge und Sonderzeichen vermeiden. Leerzeichen sind erlaubt. Fehlt im Beispiel das Profil „Urlaub“, unter **Profil anlegen** ergänzen. Fehlende Optionen werden angezeigt und lassen sich erst nach der Korrektur zuweisen. Für YAML-Änderungen die Home-Assistant-Konfiguration neu laden. **Profile → Hilfe** erklärt die Zuordnung. Für die Raumpriorität wählst du eine eigene Liste.
+Die Schreibweise muss exakt stimmen. Doppelte Einträge und Sonderzeichen vermeiden. Leerzeichen sind erlaubt. Ein fehlendes Temperaturprofil kannst du unter **Profil anlegen** erstellen. Fehlt die passende Option, ergänze sie im Profilhelfer in Home Assistant. Für YAML-Änderungen die Home-Assistant-Konfiguration neu laden. **Profile → Hilfe** erklärt die Zuordnung. Für die Raumpriorität wählst du eine eigene Liste.
 
-**Prioritäten** · Über **Profile → Priorität anlegen** eine Liste erstellen oder eine vorhandene Liste um eine Option erweitern. Unter **Zuordnen → Prioritätenliste** die passende Liste und anschließend die Raumpriorität wählen. Ein Zeitblock kann die Raumpriorität übernehmen oder eine eigene Option festlegen. Bei mehreren zugeordneten Listen stehen im Block die gemeinsamen Optionen zur Verfügung. Ein YAML-Beispiel steht im Dialog **Priorität anlegen** unter **Hilfe**.
+**Prioritäten** · Über **Profile → Priorität anlegen** eine Liste erstellen oder eine vorhandene Liste um eine Option erweitern. Unter **Räume → Zahnrad → Prioritätenliste** die passende Liste und anschließend die Raumpriorität wählen. Änderst du nur die Raumpriorität, behält das Thermostat seinen aktuellen Sollwert. Ein Zeitblock kann die Raumpriorität übernehmen oder eine eigene Option festlegen. Bei mehreren zugeordneten Listen stehen im Block die gemeinsamen Optionen zur Verfügung. Ein YAML-Beispiel steht im Dialog **Priorität anlegen** unter **Hilfe**.
 
 ### Feiertags-Zeitplan
 
 ![Feiertagseinstellungen mit Sensor, Feiertags-Zeitplan, Profil und Priorität](docs/holiday-dark.png)
 
-Unter **Räume → Zuordnen → Feiertag** den **Feiertagssensor** auswählen. Danach kann unter **Feiertags-Zeitplan** ein verfügbarer Zeitplan gewählt werden. Die Liste zeigt die Namen der editierbaren Pläne und die zugeordneten Räume, sofern vorhanden. Jedes Heizgerät und jede Heizgruppe kann einen eigenen Feiertags-Zeitplan verwenden.
+Unter **Räume → Zahnrad → Feiertag** den **Feiertagssensor** auswählen. Danach kann unter **Feiertags-Zeitplan** ein verfügbarer Zeitplan gewählt werden. Die Liste zeigt die Namen der editierbaren Pläne und die zugeordneten Räume, sofern vorhanden. Jedes Heizgerät und jede Heizgruppe kann einen eigenen Feiertags-Zeitplan verwenden.
 
 Bei aktivem Feiertag übernimmt der gewählte Plan sofort mit dem Zeitblock, der gerade gilt. Sobald das Signal endet, gilt wieder der normale Zeitplan. Für einen Arbeitstag-Sensor **Feiertagssignal umkehren** aktivieren. Dann gilt `off` als Feiertag, auch an arbeitsfreien Wochenendtagen. Ein nicht erreichbarer Sensor oder Feiertags-Zeitplan führt zur normalen Planung. Die Raumübersicht zeigt den aktiven Plan und weist auf fehlende Einstellungen hin.
 

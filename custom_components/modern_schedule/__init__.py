@@ -25,6 +25,7 @@ LOG = logging.getLogger(__name__)
 MISSING = {"unavailable", "unknown"}
 TARGETS_CHANGED = DOMAIN + "_targets_changed"
 HOLIDAY_DAYS_CHANGED = DOMAIN + "_holiday_days_changed"
+PRIORITY_FIELDS = {"priority_entity", "priority", "holiday_priority", "vacation_priority"}
 
 
 def schedule_entities(hass):
@@ -286,7 +287,20 @@ class Controller:
                     except (HomeAssistantError, ValueError, TypeError) as exc:
                         LOG.warning("Profil für %s: %s", eid, exc)
 
-    async def apply(self, climate, source=""):
+    async def apply_temperature(self, climate, profile, active, attrs, preset):
+        default = preset["temperature"] if preset else profile["comfort"] if active else profile["eco"]
+        setpoint = attrs.get("ms_temperature", default)
+        for entity_id in self.controls_for(climate):
+            state = self.hass.states.get(entity_id)
+            if state and state.state not in MISSING and state.attributes.get("supported_features", 0) & 1:
+                try:
+                    value = bounded(setpoint, state.attributes, "min_temp", "max_temp")
+                    if state.attributes.get("temperature") != value:
+                        await self.hass.services.async_call("climate", "set_temperature", {"entity_id":entity_id, "temperature":value}, blocking=True)
+                except (HomeAssistantError, ValueError, TypeError, KeyError) as exc:
+                    LOG.warning("Temperatur für %s: %s", entity_id, exc)
+
+    async def apply(self, climate, source="", *, priority_only=False):
         async with self.lock:
             profile = self.profiles.get(climate)
             if not self.active or not profile:
@@ -294,28 +308,19 @@ class Controller:
             if source.startswith("schedule.") and not self.follows_schedule_event(profile, source):
                 return
             current = self.effective(climate, profile)
-            day = current[3] if current else None
-            previous = self._holiday_days.get(climate)
-            self.update_holiday_timer(climate, day)
-            if source.startswith("schedule.") and day and day.same_block(previous):
-                return
-            await self.sync_selectors()
+            if not priority_only:
+                day = current[3] if current else None
+                previous = self._holiday_days.get(climate)
+                self.update_holiday_timer(climate, day)
+                if source.startswith("schedule.") and day and day.same_block(previous):
+                    return
+                await self.sync_selectors()
             if not current:
                 return
             active, attrs, preset, _day = current
-            controls = self.controls_for(climate)
-            default_temperature = preset["temperature"] if preset else profile["comfort"] if active else profile["eco"]
-            setpoint = attrs.get("ms_temperature", default_temperature)
+            if not priority_only:
+                await self.apply_temperature(climate, profile, active, attrs, preset)
             option = attrs.get("ms_priority")
-            for entity_id in controls:
-                state = self.hass.states.get(entity_id)
-                if state and state.state not in MISSING and state.attributes.get("supported_features", 0) & 1:
-                    try:
-                        value = bounded(setpoint, state.attributes, "min_temp", "max_temp")
-                        if state.attributes.get("temperature") != value:
-                            await self.hass.services.async_call("climate", "set_temperature", {"entity_id":entity_id, "temperature":value}, blocking=True)
-                    except (HomeAssistantError, ValueError, TypeError, KeyError) as exc:
-                        LOG.warning("Temperatur für %s: %s", entity_id, exc)
             eid = profile.get("priority_entity")
             target = self.hass.states.get(eid) if eid else None
             if target and target.state not in MISSING:
@@ -413,7 +418,9 @@ async def configure(hass, connection, msg):
         ctl.update_holiday_timer(climate, None)
         await ctl.sync_selectors()
     else:
-        await ctl.apply(climate)
+        previous = msg["previous"] or {}
+        changed = {key for key in p.keys() | previous.keys() if p.get(key) != previous.get(key)}
+        await ctl.apply(climate, priority_only=bool(changed) and changed <= PRIORITY_FIELDS)
     connection.send_result(msg["id"])
 
 
@@ -523,7 +530,7 @@ async def async_setup_entry(hass, entry):
                    for k, (name,temp) in values.items()}
         hass.config_entries.async_update_entry(entry, options={**entry.options, "presets": presets})
     ctl = Controller(hass, entry)
-    await panel_custom.async_register_panel(hass, frontend_url_path="modern-schedule", webcomponent_name="modern-schedule-panel", sidebar_title="Modern-Schedule", sidebar_icon="mdi:calendar-clock", module_url="/modern_schedule_assets/panel.js?v=1.7.1", require_admin=True)
+    await panel_custom.async_register_panel(hass, frontend_url_path="modern-schedule", webcomponent_name="modern-schedule-panel", sidebar_title="Modern-Schedule", sidebar_icon="mdi:calendar-clock", module_url="/modern_schedule_assets/panel.js?v=1.7.2", require_admin=True)
     hass.data[DOMAIN] = ctl
     ctl.watch()
 

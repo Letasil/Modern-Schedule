@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.2
+
+- Die Raumpriorität lässt sich ändern, ohne dabei den aktuellen Heizsollwert neu zu setzen. Die Prioritätenliste verwendet eigene Helfer und zeigt keine Temperaturzuordnungen.
+- Die Temperaturdialoge verwenden direkte Eingabe und Plus/Minus. Die Schieberegler sind entfernt.
+- Die Raumzuordnung öffnet sich über das Zahnrad. Die zusätzlichen Schaltflächen **Zuordnen** entfallen.
+
 ## 1.7.1
 
 - Die englische Kartenoberfläche übersetzt auch die Profilverknüpfung, Raumzuordnung, Wochenansicht und Dialoge für Zeitblöcke und Tageskopien. Gespeicherte Namen von Räumen, Plänen, Profilen und Prioritäten werden weiterhin so angezeigt, wie sie in Home Assistant hinterlegt sind.

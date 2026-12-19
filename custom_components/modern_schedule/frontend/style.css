@@ -430,11 +430,6 @@ dialog {
   flex: 0 0 44px;
   min-height: 44px;
 }
-.temperature-controls input[type="range"] {
-  flex: 1;
-  accent-color: var(--heat);
-  padding: 2px;
-}
 .temperature {
   min-width: 0;
 }
@@ -560,8 +555,11 @@ pre {
 
 .links > label {display:grid}
 .links small, .device-id {display:block;overflow-wrap:anywhere;color:var(--muted)}
-article > h3 {display:inline-block;width:calc(100% - 55px)}
-article > h3 + button {border-radius:50%;font-size:18px}
+article > h3:has(+ button) {display:inline-block;width:calc(100% - 55px)}
+article > h3 + button, .device-heading > button:not(.summary) {border-radius:50%;font-size:18px}
+.device-heading {display:flex;align-items:flex-start;gap:8px}
+.device-heading .summary {flex:1;min-width:0}
+.device-heading > button:not(.summary) {flex:0 0 auto}
 details {margin-top:16px;overflow-wrap:anywhere}
 summary {cursor:pointer}
 dialog select {min-width:0;max-width:100%}

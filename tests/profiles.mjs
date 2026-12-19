@@ -20,12 +20,19 @@ export async function testProfiles(page, click, shot, theme, w) {
   assert(
     (await check("night").isChecked()) && (await check("comfort").isChecked()),
   );
+  assert.doesNotMatch(await page.locator(".choices").innerText(), /°[CF]/);
+  await click("Priorität anlegen");
+  const prioritySelect = dialog.getByLabel("Priorität auswählen", { exact: true });
+  assert.equal(await prioritySelect.inputValue(), "");
+  assert.equal(await prioritySelect.locator('option[value="input_select.heizprofil"]').count(), 0);
+  await click(/Schließt den Dialog/);
   if (w === 1440) await shot("profiles-" + theme);
   await click("Hilfe", page.locator("modern-schedule header"));
   assert.match(await page.locator("#card-help pre").innerText(), /heizprofil:[\s\S]+Komfort[\s\S]+Eco[\s\S]+Nacht[\s\S]+Urlaub/);
   await click("Hilfe", page.locator("modern-schedule header"));
   await click("Priorität anlegen");
-  await dialog.locator("input").last().fill("Eco");
+  await prioritySelect.selectOption("input_select.buero");
+  await dialog.locator("input").last().fill("Standard");
   await click("Hilfe", dialog);
   for (const s of [
     "input_select:",
@@ -50,7 +57,7 @@ export async function testProfiles(page, click, shot, theme, w) {
     ),
   );
   await click("Hilfe", dialog);
-  assert.equal(await dialog.locator("input").last().inputValue(), "Eco");
+  assert.equal(await dialog.locator("input").last().inputValue(), "Standard");
   await click("Speichern");
   assert.match(await dialog.innerText(), /bereits.*vorhanden/);
   await click(/Schließt den Dialog/);
