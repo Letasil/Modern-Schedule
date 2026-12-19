@@ -1,12 +1,19 @@
 # Prüfmatrix
 
+## 1.7.1
+
+- `npm run build` und `npm test` prüfen den TypeScript-Build, die erzeugten Ressourcen, Zeitgrenzen, Verschieben von Blöcken und die Eingabe von Dezimaltemperaturen.
+- Die Browsermatrix prüft die Bedienung auf Deutsch sowie den Wechsel auf Englisch. Sie deckt unter anderem Profilhelfer, Raumzuordnung, Feiertagsfelder, Tageskopie, Zeitblock-Editor und die Lovelace-Einstellungen ab. Die Prüfung umfasst Chrome, Edge und Firefox auf dem Desktop sowie emulierte Android-, iPhone- und iPad-Ansichten.
+- Native Integrationstests laufen mit Home Assistant Core 2025.1.0 und mit RoomMind 2.2.0 auf Home Assistant Core 2026.12.0. Der Installations- und Upgradetest verwendet HACS 2.0.5. Er prüft die Übernahme eines vorhandenen Wochenplans, der Sonntagsauswahl am Feiertag, eines verknüpften Temperaturprofils und einer vorhandenen Lovelace-Ressource nach dem Neustart.
+- Die elf README-Bilder sind eingebunden. Das obere Wochenplanbild misst 1.120 × 815 Pixel und ist 186.462 Byte groß. Die Abbildung des Feiertagsdialogs misst 372 × 463 Pixel. Der SmartSphere-Verweis und beide Projektlinks sind erreichbar.
+
 Als Vorlage diente Modern-Shutter 3.0.4. Dort folgen auf die Sensorwahl die Umkehrung und die Sonderregeln, und Home Assistant prüft das Signal bei der Ausführung der Fahrbefehle. Modern-Schedule übernimmt die Reihenfolge im Dialog und wertet das Signal beim Anwenden der Heizpläne aus. Die Auswahl verweist auf die stabile Kennung eines vorhandenen Home-Assistant-Zeitplans, auch wenn sein Name geändert wird. [Modern-Shutter 3.0.4](https://github.com/Letasil/modern-shutter/tree/v3.0.4)
 
 ## 1.4.0
 
 Home Assistant Core 2026.12.2 und 2026.12.0b7 mit simulierten Thermostaten und nativer Registry. Geprüft wurden Mehrfachverknüpfung, ungültige Einträge, Speicherung über das Neuladen der Integration hinaus, Konflikte, Entfernen, Raumzuordnung und Gruppen. Chrome und Edge mit Desktop-, Smartphone- und Tablet-Profilen sowie Firefox in drei Fenstergrößen. Die neue Profilansicht und der Assistent sind in der README in beiden Farbschemata enthalten. Alle zehn Screenshots messen 1440 × 1080 Pixel.
 
-## 1.3.0
+## Automatisierte Abdeckung
 
 | Prüfung | Abdeckung |
 | --- | --- |

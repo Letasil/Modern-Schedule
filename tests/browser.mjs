@@ -380,8 +380,45 @@ async function check(browser, profile, engine) {
     const light = await card.locator("ha-card").evaluate((el) => getComputedStyle(el).backgroundColor);
     assert.notEqual(dark,light);
     assert.equal(await read(() => document.documentElement.scrollWidth <= innerWidth),true);
+
+    await read(() => {
+      fixture.card.hass = { ...fixture.card.hass, language: "en" };
+      document.querySelector("modern-schedule-editor").hass = fixture.card.hass;
+    });
+    await editor.getByLabel("Opening schedule", { exact: true }).selectOption("buero");
+    await clickButton("Copy days");
+    const sourceDay = dialog.getByLabel("Copy from", { exact: true });
+    assert.equal(await sourceDay.locator("option:checked").textContent(), "Monday");
+    await sourceDay.selectOption("sunday");
+    await clickButton("Weekend", dialog);
+    assert.equal(await dialog.getByRole("checkbox", { name: "Saturday" }).isChecked(), true);
+    await click(dialog.getByRole("button", { name: /Closes the dialog/ }));
+    await formDone();
+    await click(week.getByRole("button", { name: /Monday · Adds a time block/ }));
+    await dialog.getByLabel("From", { exact: true }).selectOption("09:00:00");
+    await dialog.getByLabel("To", { exact: true }).selectOption("10:00:00");
+    await click(dialog.getByRole("button", { name: /Closes the dialog/ }));
+    await formDone();
+    await clickButton("Rooms");
+    await clickButton("Assign", group);
+    await dialog.getByLabel("Controlling thermostat", { exact: true }).waitFor();
+    assert.equal(await dialog.getByLabel("Comfort · °C", { exact: true }).inputValue(), "22.5");
+    assert.equal(await dialog.getByLabel("Weekday to use on holidays", { exact: true }).locator("option:checked").textContent(), "Sunday");
+    await clickButton("Help", dialog);
+    const holidayProfileEn = dialog.getByLabel("Holiday temperature profile", { exact: true });
+    await click(holidayProfileEn);
+    assert.match(await tooltip().innerText(), /regular schedule and current weekday/);
+    await click(dialog.getByRole("button", { name: /Closes the dialog/ }));
+    await formDone();
+    await clickButton("Profiles");
+    await card.getByRole("heading", { name: "Link profiles" }).waitFor();
+    await card.getByLabel("Profile helper", { exact: true }).selectOption("input_select.heizprofil");
+    await card.getByText(/Missing options.*match/).waitFor();
+    await clickButton("Clear selection");
+    await clickButton("Save assignment");
+    await card.getByRole("heading", { name: "Temperature profiles" }).waitFor();
     assert.deepEqual(errors,[]);
-    console.log(`PASS: ${engine} ${profile} · HTTP profile CRUD, independent settings, contextual help, schedules and card editor`);
+    console.log(`PASS: ${engine} ${profile} · HTTP profile CRUD, independent settings, contextual help, schedules, card editor and DE/EN localization`);
   } catch (error) {
     console.error(`${profile}`, errors, await card.locator('[role="alert"]').allTextContents());
     throw error;

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.1
+
+- Die englische Kartenoberfläche übersetzt auch die Profilverknüpfung, Raumzuordnung, Wochenansicht und Dialoge für Zeitblöcke und Tageskopien. Gespeicherte Namen von Räumen, Plänen, Profilen und Prioritäten werden weiterhin so angezeigt, wie sie in Home Assistant hinterlegt sind.
+- Die Feiertagshilfe erklärt, wann das optionale Temperaturprofil ganztägig gilt und wann es den gewählten Zeitblöcken folgt.
+- Die Browserprüfung deckt zusätzlich den Sprachwechsel und die Bedienung der englischen Felder ab. [Prüfmatrix](docs/testing.md)
+
 ## 1.7.0
 
 - **Wochentag am Feiertag** verwendet die Zeitblöcke eines beliebigen Wochentags im normalen oder separaten Feiertags-Zeitplan. Beispielsweise kann ein Feiertag am Mittwoch das Sonntagsprogramm ausführen.

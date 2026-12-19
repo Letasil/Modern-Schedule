@@ -1,8 +1,8 @@
-# Modern-Schedule 1.7.0
+# Modern-Schedule 1.7.1
 
 Modern-Schedule ist eine Heizungssteuerung von [SmartSphere](https://www.smart-sphere.eu/) für Home Assistant. Eine Lovelace-Karte verbindet die Raumübersicht mit der Wochenplanung. Die Integration führt die Temperaturwechsel auch bei geschlossenem Browser aus.
 
-**[Modern-Schedule v1.7.0 herunterladen](https://github.com/Letasil/Modern-Schedule/releases/download/v1.7.0/modern_schedule.zip)**
+**[Modern-Schedule v1.7.1 herunterladen](https://github.com/Letasil/Modern-Schedule/releases/download/v1.7.1/modern_schedule.zip)**
 
 ![Wochenplan mit Komfort- und Nachtblöcken](docs/week-dark.png)
 
@@ -26,7 +26,7 @@ Die Beispielinstallation zeigt zuerst die Heizgruppen für Büro und Flur. Danac
 
 1. Den Inhalt des Release-Anhangs **modern_schedule.zip** in **custom_components/modern_schedule/** entpacken.
 2. Home Assistant neu starten. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Modern-Schedule** auswählen. Für die Bearbeitung ist ein Administratorkonto erforderlich.
-3. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/modern_schedule_assets/panel.js?v=1.7.0` als JavaScript-Modul hinzufügen. Die Ressourcenverwaltung setzt gegebenenfalls den erweiterten Benutzermodus voraus.
+3. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/modern_schedule_assets/panel.js?v=1.7.1` als JavaScript-Modul hinzufügen. Die Ressourcenverwaltung setzt gegebenenfalls den erweiterten Benutzermodus voraus.
 4. Eine manuelle Karte hinzufügen. Die gleiche Oberfläche ist auch über die Seitenleiste erreichbar.
 
 ```yaml
@@ -64,7 +64,7 @@ Die [Prüfmatrix](docs/testing.md) beschreibt die automatisierten Tests und ihre
 
 **Temperaturen** · Sollwerte lassen sich mit einer Nachkommastelle eingeben. Regler und Plus/Minus verändern den Sollwert in Schritten von 0,5 Grad. Die Anzeige verwendet das Dezimaltrennzeichen deiner Home-Assistant-Sprache. Gespeichert wird ein Zahlenwert. Bereits gespeicherte Werte mit höherer Genauigkeit werden beim Upgrade übernommen.
 
-**Bedienhilfe** · Zeige mit der Maus auf ein Bedienelement oder fokussiere es per Tastatur, um seine Erklärung zu lesen. **Hilfe** zeigt Informationen zur aktuellen Ansicht oder zum Dialog. Bei geöffneter Hilfe kannst du auch auf dem Touchscreen auf ein Bedienelement tippen, um seine Erklärung zu lesen. Tippe erneut auf **Hilfe**, um weiterzuarbeiten.
+**Bedienhilfe** · Zeige mit der Maus auf ein Bedienelement oder fokussiere es per Tastatur, um seine Erklärung zu lesen. **Hilfe** zeigt Informationen zur aktuellen Ansicht oder zum Dialog. Bei geöffneter Hilfe kannst du auch auf dem Touchscreen auf ein Bedienelement tippen, um seine Erklärung zu lesen. Tippe erneut auf **Hilfe**, um weiterzuarbeiten. Beschriftungen und Hilfe folgen der deutschen oder englischen Sprache von Home Assistant. Die Namen deiner Räume, Zeitpläne und Profile werden so angezeigt, wie du sie gespeichert hast.
 
 ### Temperaturprofile mit einem Helfer verknüpfen
 
@@ -101,7 +101,7 @@ Bei aktivem Feiertag übernimmt der gewählte Plan sofort mit dem Zeitblock, der
 
 Unter **Wochentag am Feiertag** kannst du zum Beispiel **Sonntag** wählen. Fällt der Feiertag auf einen Mittwoch, gelten dann am Mittwoch die Sonntagsblöcke zur jeweiligen lokalen Uhrzeit. Die Tagesauswahl bezieht sich auf den gewählten Feiertags-Zeitplan oder auf den normalen Plan, wenn kein eigener Plan gewählt ist. Die Vorgabe **Aktueller Wochentag** übernimmt den tatsächlichen Kalendertag.
 
-Ein optionales **Feiertagsprofil** überschreibt die Solltemperatur während aktiver Feiertagsblöcke. Außerhalb dieser Blöcke gilt Eco. Wenn nur ein Feiertagsprofil eingestellt ist, gilt es während des gesamten Feiertags. Eine optionale **Feiertagspriorität** gilt, solange der Feiertag aktiv ist. Ohne eigene Auswahl gilt die Block- oder Raumpriorität.
+Ein optionales **Feiertagsprofil** überschreibt die Solltemperatur während aktiver Feiertagsblöcke. Außerhalb dieser Blöcke gilt Eco. Wenn du den normalen Plan und die Einstellung **Aktueller Wochentag** beibehältst, gilt das Feiertagsprofil ganztägig. Eine optionale **Feiertagspriorität** gilt, solange der Feiertag aktiv ist. Ohne eigene Auswahl gilt die Block- oder Raumpriorität.
 
 **Urlaub** hat weiterhin Vorrang. Ein Urlaubsprofil kann über einen binären Sensor oder einen Schalter aktiviert werden. Die Raumzuordnung kann zusätzlich eine Urlaubspriorität festlegen.
 

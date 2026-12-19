@@ -76,6 +76,63 @@ const labels = {
     savedTargets: "Ausgeblendete Zuordnungen",
     savedTargetsInfo: "Diese bestehenden Zuordnungen gehören zum gewählten Zeitplan.",
     noHeatingTargets: "Keine Heizgruppen oder physikalischen Thermostate verfügbar.",
+    settings: "Einstellungen",
+    comfort: "Komfort",
+    linkProfiles: "Profile verknüpfen",
+    profileHelper: "Profilhelfer",
+    chooseProfileHelper: "Profilhelfer auswählen",
+    noProfileHelpers: "Keine Profilhelfer gefunden.",
+    unavailableLink: (profile: string, helper: string) => `Zuordnung prüfen · ${profile} fehlt in ${helper} oder der Helfer ist nicht verfügbar.`,
+    helperInUse: "Dieser Helfer steuert bereits eine Raumpriorität. Wähle einen anderen Helfer.",
+    noOptions: "Keine verfügbaren Optionen. Prüfe den Helfer in Home Assistant.",
+    duplicateOptions: "Doppelte Optionen im Helfer.",
+    optionMissing: "Option fehlt",
+    switchHelper: (helper: string) => `Wechsel von ${helper}`,
+    missingOptions: (options: string) => `Fehlende Optionen · ${options}. Groß- und Kleinschreibung beachten.`,
+    allProfilesMatch: "Alle Profilnamen stimmen überein.",
+    extraOptions: "Optionen ohne Profil",
+    clearLinks: "Auswahl aufheben",
+    saveLinks: "Zuordnung speichern",
+    selectProfiles: "Wähle einen vorhandenen Helfer und markiere die passenden Profile.",
+    temperatureProfiles: "Temperaturprofile",
+    devicesWithoutRoom: "Geräte ohne Raum",
+    chooseRoom: "Raum wählen",
+    haArea: "Home-Assistant-Bereich",
+    deviceArea: "Ändert den Bereich für das Gerät und alle Entitäten ohne eigenen Bereich in Home Assistant.",
+    entityArea: "Ändert die Bereichszuordnung dieser Entität in Home Assistant.",
+    controllingThermostat: "Steuernder Thermostat",
+    transferPlan: (from: string, to: string) => `Speichern überträgt den Plan von ${from} auf ${to}.`,
+    addThermostat: "Weiteren Thermostat einrichten",
+    createHelper: "Neuen Helfer erstellen",
+    profile: "Profil",
+    selectProfile: "Profil auswählen",
+    automationCategory: "Kategorie der Automation",
+    applyPlan: (device: string) => `Speichern aktiviert den Plan für ${device}.`,
+    unlink: "Zuordnung lösen",
+    from: "Von",
+    to: "Bis",
+    copyDays: "Tage kopieren",
+    copyFrom: "Kopieren von",
+    allDays: "Alle",
+    weekend: "Wochenende",
+    replaceDays: "Die gewählten Tage werden ersetzt.",
+    confirmDelete: (plan: string) => `„${plan}“ aus Home Assistant löschen? Dies entfernt alle Zeitblöcke.`,
+    createPlan: "Bitte einen Zeitplan anlegen.",
+    copySuffix: "Kopie",
+    noAssignment: "Keine Zuordnung",
+    assignmentChanged: "Zuordnung geändert. Bitte neu laden.",
+    scheduleChanged: "Zeitplan wurde geändert. Bitte neu laden.",
+    unlinkBeforeDeleting: "Zuerst die Gerätezuordnungen lösen.",
+    selectDays: "Zieltage auswählen",
+    profileInUse: "Profil noch in Verwendung",
+    invalidProfileName: "Profilname fehlt oder ist bereits vorhanden.",
+    newOptionMissing: "Neue Option fehlt. Ergänze sie zuerst oder löse die Zuordnung.",
+    alreadyAssignedArea: "Das Gerät hat bereits einen Bereich.",
+    deviceChanged: "Gerät geändert. Bitte neu öffnen.",
+    targetChanged: "Gerätezuordnung geändert. Bitte neu laden.",
+    helperLinkedToProfiles: "Dieser Helfer ist bereits mit Temperaturprofilen verknüpft.",
+    selectTemperatureProfile: "Temperaturprofil auswählen",
+    temperatureOutOfRange: "Temperatur außerhalb der Gerätegrenzen",
   },
   en: {
     plan: "Schedule",
@@ -136,6 +193,63 @@ const labels = {
     savedTargets: "Hidden assignments",
     savedTargetsInfo: "These existing assignments belong to the selected schedule.",
     noHeatingTargets: "No heating groups or physical thermostats are available.",
+    settings: "Settings",
+    comfort: "Comfort",
+    linkProfiles: "Link profiles",
+    profileHelper: "Profile helper",
+    chooseProfileHelper: "Select a profile helper",
+    noProfileHelpers: "No profile helpers found.",
+    unavailableLink: (profile: string, helper: string) => `Check assignment · ${profile} is missing from ${helper} or the helper is unavailable.`,
+    helperInUse: "This helper already controls a room priority. Select another helper.",
+    noOptions: "No options are available. Check the helper in Home Assistant.",
+    duplicateOptions: "The helper contains duplicate options.",
+    optionMissing: "Option missing",
+    switchHelper: (helper: string) => `Switch from ${helper}`,
+    missingOptions: (options: string) => `Missing options · ${options}. Capitalization must match.`,
+    allProfilesMatch: "All profile names match.",
+    extraOptions: "Options without a profile",
+    clearLinks: "Clear selection",
+    saveLinks: "Save assignment",
+    selectProfiles: "Select an existing helper and check the matching profiles.",
+    temperatureProfiles: "Temperature profiles",
+    devicesWithoutRoom: "Devices without a room",
+    chooseRoom: "Select a room",
+    haArea: "Home Assistant area",
+    deviceArea: "Changes the area of the device and all its entities without a separate area in Home Assistant.",
+    entityArea: "Changes the area of this entity in Home Assistant.",
+    controllingThermostat: "Controlling thermostat",
+    transferPlan: (from: string, to: string) => `Saving transfers the schedule from ${from} to ${to}.`,
+    addThermostat: "Set up another thermostat",
+    createHelper: "Create a new helper",
+    profile: "Profile",
+    selectProfile: "Select a profile",
+    automationCategory: "Automation category",
+    applyPlan: (device: string) => `Saving activates the schedule for ${device}.`,
+    unlink: "Unlink assignment",
+    from: "From",
+    to: "To",
+    copyDays: "Copy days",
+    copyFrom: "Copy from",
+    allDays: "All",
+    weekend: "Weekend",
+    replaceDays: "This replaces the selected days.",
+    confirmDelete: (plan: string) => `Delete “${plan}” from Home Assistant? This removes all its time blocks.`,
+    createPlan: "Create a schedule to get started.",
+    copySuffix: "Copy",
+    noAssignment: "No assignment",
+    assignmentChanged: "The assignment has changed. Reload and try again.",
+    scheduleChanged: "The schedule has changed. Reload and try again.",
+    unlinkBeforeDeleting: "Unlink the device assignments first.",
+    selectDays: "Select the days to copy to",
+    profileInUse: "The profile is still in use",
+    invalidProfileName: "Enter a unique profile name.",
+    newOptionMissing: "The new option is missing. Add it first or unlink the assignment.",
+    alreadyAssignedArea: "The device already has an area.",
+    deviceChanged: "The device has changed. Reopen this dialog.",
+    targetChanged: "The device assignment has changed. Reload and try again.",
+    helperLinkedToProfiles: "This helper is already linked to temperature profiles.",
+    selectTemperatureProfile: "Select a temperature profile",
+    temperatureOutOfRange: "Temperature outside device limits",
   },
 };
 const empty = () => Object.fromEntries(days.map((day) => [day, []]));
@@ -507,7 +621,7 @@ class Schedule extends LitElement {
           !this.options(this.selector).includes(p.name) &&
           p.selector !== this.selector
         )
-          throw Error("Option fehlt: " + p.name);
+          throw Error(`${this.t.optionMissing} · ${p.name}`);
         p.selector = this.selector;
       } else if (p.selector === this.selector) delete p.selector;
     }
@@ -517,6 +631,7 @@ class Schedule extends LitElement {
     });
   }
   profileView() {
+    const t = this.t;
     const id = this.selector,
       opts = this.options(id),
       entries = Object.entries(this.presets);
@@ -542,24 +657,24 @@ class Schedule extends LitElement {
       </div>
       <section class="week links">
         <div class="title">
-          <h2>Profile verknüpfen</h2>
+          <h2>${t.linkProfiles}</h2>
         </div>
         <label
-          >Profilhelfer<select
-            class="selector" data-help=${this.tip("selector")} aria-description=${this.tip("selector")}
+          >${t.profileHelper}<select
+            class="selector" aria-label=${t.profileHelper} data-help=${this.tip("selector")} aria-description=${this.tip("selector")}
             @change=${(e: any) => this.pick(e.target.value)}
           >
-            ${opt("", "Profilhelfer auswählen", id)}${ids.map((k) => opt(k, this.helperName(k) + (this.hass.states[k] ? "" : " · " + this.t.missing), id))}
+            ${opt("", t.chooseProfileHelper, id)}${ids.map((k) => opt(k, this.helperName(k) + (this.hass.states[k] ? "" : " · " + t.missing), id))}
           </select></label
         >
-        ${!ids.length ? html`<p>Keine Profilhelfer gefunden.</p>` : nothing}
-        ${invalid.map(([, p]) => html`<p role="alert">Zuordnung prüfen · ${p.name} fehlt in ${this.helperName(p.selector)} oder der Helfer ist nicht verfügbar.</p>`)}
+        ${!ids.length ? html`<p>${t.noProfileHelpers}</p>` : nothing}
+        ${invalid.map(([, p]) => html`<p role="alert">${t.unavailableLink(p.name, this.helperName(p.selector))}</p>`)}
         ${
           id
             ? html`
-                ${taken ? html`<p role="alert">Dieser Helfer steuert bereits eine Raumpriorität. Wähle einen anderen Helfer.</p>` : nothing}
-                ${!opts.length ? html`<p role="alert">Keine verfügbaren Optionen. Prüfe den Helfer in Home Assistant.</p>` : nothing}
-                ${new Set(opts).size !== opts.length ? html`<p role="alert">Doppelte Optionen im Helfer.</p>` : nothing}
+                ${taken ? html`<p role="alert">${t.helperInUse}</p>` : nothing}
+                ${!opts.length ? html`<p role="alert">${t.noOptions}</p>` : nothing}
+                ${new Set(opts).size !== opts.length ? html`<p role="alert">${t.duplicateOptions}</p>` : nothing}
                 <div class="choices">
                   ${entries.map(([key, p]) => {
                     const match = opts.includes(p.name),
@@ -574,33 +689,30 @@ class Schedule extends LitElement {
                       />
                       <span
                         >${p.name}<small
-                          >${!match ? "Option fehlt" : p.selector && p.selector !== id ? "Wechsel von " + this.helperName(p.selector) : this.format(p.temperature) + " " + this.unit}</small
+                          >${!match ? t.optionMissing : p.selector && p.selector !== id ? t.switchHelper(this.helperName(p.selector)) : this.format(p.temperature) + " " + this.unit}</small
                         ></span
                       ></label
                     >`;
                   })}
                 </div>
                 <div role="status">
-                  ${missing.length ? html`<p>Fehlende Optionen · ${missing.join(", ")}. Groß- und Kleinschreibung beachten.</p>` : html`<p>Alle Profilnamen stimmen überein.</p>`}
-                  ${extra.length ? html`<p>Optionen ohne Profil · ${extra.join(", ")}</p>` : nothing}
+                  ${missing.length ? html`<p>${t.missingOptions(missing.join(", "))}</p>` : html`<p>${t.allProfilesMatch}</p>`}
+                  ${extra.length ? html`<p>${t.extraOptions} · ${extra.join(", ")}</p>` : nothing}
                 </div>
                 <div class="actions">
-                  ${this.button("clearLinks", "Auswahl aufheben", () => (this.pending = []))}
+                  ${this.button("clearLinks", t.clearLinks, () => (this.pending = []))}
                   <button
                     class="primary"
                     data-help=${this.tip("saveLinks")} aria-description=${this.tip("saveLinks")} @click=${() => this.run(() => this.link())}
                   >
-                    Zuordnung speichern
+                    ${t.saveLinks}
                   </button>
                 </div>
               `
-            : html`<p>
-                Wähle einen vorhandenen Helfer und markiere die passenden
-                Profile.
-              </p>`
+            : html`<p>${t.selectProfiles}</p>`
         }
       </section>
-      <h2>Temperaturprofile</h2>
+      <h2>${t.temperatureProfiles}</h2>
       <div class="rooms">
         ${entries.map(([key, v]) => html`<button data-help=${this.tip("editPreset")} aria-description=${this.tip("editPreset")} @click=${() => this.show("preset", { key, ...v })}>${v.name} · ${this.format(v.temperature)} ${this.unit}${v.selector ? html`<small class="device-id">${this.helperName(v.selector)}</small>` : nothing}</button>`)}
       </div>`;
@@ -661,7 +773,7 @@ class Schedule extends LitElement {
       : (this.presets[attr.ms_profile]?.name ??
           (attr.ms_temperature != null
             ? this.format(attr.ms_temperature) + " " + this.unit
-            : "Komfort"));
+            : this.t.comfort));
   }
   dashboard() {
     const groups = new Map<string, string[]>();
@@ -677,7 +789,7 @@ class Schedule extends LitElement {
         (ids) =>
           html`<article>
             <h3>${this.room(ids[0])}</h3>
-            ${this.button("target","⚙",()=>this.assign(ids.find(id=>this.rooms[id])||ids[0]),"Einstellungen · "+this.room(ids[0]))}
+            ${this.button("target","⚙",()=>this.assign(ids.find(id=>this.rooms[id])||ids[0]),this.t.settings + " · " + this.room(ids[0]))}
             ${(ids.some(id=>this.rooms[id]||this.legacy(id).length)?ids.filter(id=>this.rooms[id]||this.legacy(id).length):ids.slice(0,1)).map((id) => {
               const p = this.rooms[id],
                 group = this.targets?.[id]?.group,
@@ -746,9 +858,9 @@ class Schedule extends LitElement {
           </article>`,
       )}
     </div>
-    ${groups.has("")?html`<details><summary>Geräte ohne Raum (${groups.get("")!.length})</summary>
+    ${groups.has("")?html`<details><summary>${this.t.devicesWithoutRoom} (${groups.get("")!.length})</summary>
       ${groups.get("")!.map(id=>html`<p>${this.name(id)} · ${id} ${this.button("assign",this.t.assign,()=>this.assign(id))}
-      ${this.button("area","Raum wählen",()=>this.show("area",{id,key:"",device:this.hass.entities?.[id]?.device_id}))}</p>`)}</details>`:nothing}`;
+      ${this.button("area",this.t.chooseRoom,()=>this.show("area",{id,key:"",device:this.hass.entities?.[id]?.device_id}))}</p>`)}</details>`:nothing}`;
   }
   choices(id:string){
     const key=area(this.hass,id);
@@ -775,7 +887,7 @@ class Schedule extends LitElement {
     const previous = this.rooms[d.oldId];
     if (!previous && !this.rooms[d.id])return this.configure(d.id,profile);
     if (!previous || this.rooms[d.id])
-      throw Error("Zuordnung geändert. Bitte neu laden.");
+      throw Error(this.t.assignmentChanged);
     await this.configure(d.oldId, null);
     try {
       await this.configure(d.id, profile);
@@ -817,7 +929,7 @@ class Schedule extends LitElement {
       (s: Data) => s.id === plan.id,
     );
     if (!current || !same(current, plan))
-      throw Error("Zeitplan wurde geändert. Bitte neu laden.");
+      throw Error(this.t.scheduleChanged);
     return current;
   }
   async updatePlan(plan: Data, patch: Data) {
@@ -825,11 +937,12 @@ class Schedule extends LitElement {
     await this.ws("schedule/update", { ...current, ...patch, schedule_id: id });
   }
   async save() {
+    const t = this.t;
     const d = this.draft!,
       plan = d.plan;
     if (["new", "copy", "rename"].includes(d.kind)) {
       const name = d.name.trim();
-      if (!name) throw Error("Name fehlt");
+      if (!name) throw Error(t.missingName);
       if (d.kind === "rename") return this.updatePlan(plan, { name });
       const { id, ...source } =
         d.kind === "copy" ? await this.fresh(plan) : empty();
@@ -844,12 +957,12 @@ class Schedule extends LitElement {
           (p: any) => p.helper === plan.id || p.holiday_helper === plan.id,
         )
       )
-        throw Error("Zuerst die Gerätezuordnungen lösen.");
+        throw Error(t.unlinkBeforeDeleting);
       await this.ws("schedule/delete", { schedule_id: plan.id });
       return;
     }
     if (d.kind === "days") {
-      if (!d.targets.length) throw Error("Zieltage auswählen");
+      if (!d.targets.length) throw Error(t.selectDays);
       return this.updatePlan(
         plan,
         Object.fromEntries(
@@ -867,7 +980,7 @@ class Schedule extends LitElement {
             ),
           )
         )
-          throw Error("Profil noch in Verwendung");
+          throw Error(t.profileInUse);
         delete next[d.key];
       } else {
         const name = d.name.trim();
@@ -875,15 +988,13 @@ class Schedule extends LitElement {
           !name ||
           Object.entries(next).some(([k, p]) => k !== d.key && p.name === name)
         )
-          throw Error("Profilname fehlt oder ist bereits vorhanden.");
+          throw Error(t.invalidProfileName);
         if (
           d.selector &&
           name !== next[d.key]?.name &&
           !this.options(d.selector).includes(name)
         )
-          throw Error(
-            "Neue Option fehlt. Ergänze sie zuerst oder löse die Zuordnung.",
-          );
+          throw Error(t.newOptionMissing);
         const key = d.key || Array.from(crypto.getRandomValues(new Uint32Array(4)),
           (word) => word.toString(16).padStart(8, "0")).join("");
         next[key] = {
@@ -930,17 +1041,17 @@ class Schedule extends LitElement {
     }
     if (d.kind === "area") {
       if (!d.key || !this.hass.areas[d.key])
-        throw Error("Bitte einen Raum wählen.");
+        throw Error(t.chooseRoom);
       if (area(this.hass, d.id))
-        throw Error("Das Gerät hat bereits einen Bereich.");
+        throw Error(t.alreadyAssignedArea);
       const device=this.hass.entities?.[d.id]?.device_id;
-      if(device!==d.device)throw Error("Gerät geändert. Bitte neu öffnen.");
+      if(device!==d.device)throw Error(t.deviceChanged);
       if(device)await this.ws("config/device_registry/update",{device_id:device,area_id:d.key});
       else await this.ws("config/entity_registry/update",{entity_id:d.id,area_id:d.key});
       return;
     }
     if (d.kind === "assign") {
-      if(d.id!==d.oldId&&!this.choices(d.oldId).includes(d.id))throw Error("Gerätezuordnung geändert. Bitte neu laden.");
+      if(d.id!==d.oldId&&!this.choices(d.oldId).includes(d.id))throw Error(t.targetChanged);
       if (d.unlink) return this.configure(d.id, null);
       if (!d.helper) {
         const name = "Modern-Schedule " + d.id;
@@ -957,7 +1068,7 @@ class Schedule extends LitElement {
         category: d.category.trim() || "Modern-Schedule",
       };
       if (this.priority(d.priority_entity).length) {
-        if(Object.values(this.presets).some(x=>x.selector===d.priority_entity))throw Error("Dieser Helfer ist bereits mit Temperaturprofilen verknüpft.");
+        if(Object.values(this.presets).some(x=>x.selector===d.priority_entity))throw Error(t.helperLinkedToProfiles);
         p.priority_entity = d.priority_entity;
         p.priority = d.priority || this.priority(d.priority_entity)[0][0];
       }
@@ -970,7 +1081,7 @@ class Schedule extends LitElement {
         if (p.priority_entity && d.holiday_priority) p.holiday_priority = d.holiday_priority;
       }
       if (d.vacation && this.hass.states[d.vacation]) {
-        if (!this.presets[d.vacation_profile]) throw Error("Temperaturprofil auswählen");
+        if (!this.presets[d.vacation_profile]) throw Error(t.selectTemperatureProfile);
         p.vacation = d.vacation;
         p.vacation_profile = d.vacation_profile;
       }
@@ -994,7 +1105,7 @@ class Schedule extends LitElement {
         const value = readTemperature(d.temperature);
         const ids = this.planProfiles(plan.id).map(([id]) => id);
         const [min, max] = this.limits(ids);
-        if (value < min || value > max) throw Error("Temperatur außerhalb der Gerätegrenzen / Temperature outside target limits");
+        if (value < min || value > max) throw Error(t.temperatureOutOfRange);
         data.ms_temperature = value;
       } else delete data.ms_temperature;
       if (d.priority) data.ms_priority = d.priority;
@@ -1046,31 +1157,31 @@ class Schedule extends LitElement {
       Object.keys(this.hass.states)
         .filter((k) => re.test(k))
         .map((k) => [k, this.name(k) + " · " + k] as [string, string]);
-    const dayOptions = days.map((k, i) => [k, names[i]] as [string, string]);
+    const dayOptions = days.map((day) => [day, this.weekdayLabel(day)] as [string, string]);
     switch (d.kind) {
       case "area":
         return html`<p>${this.name(d.id)}</p>
           ${this.select(
             "key",
-            "Home-Assistant-Bereich",
+            t.haArea,
             Object.entries(this.hass.areas || {}).map(([k, a]) => [k, a.name]),
-            "Raum wählen",
+            t.chooseRoom,
           )}
           <p>
-            ${d.device?"Ändert den Bereich für das Gerät und alle Entitäten ohne eigenen Bereich in Home Assistant.":"Ändert die Bereichszuordnung dieser Entität in Home Assistant."}
+            ${d.device ? t.deviceArea : t.entityArea}
           </p>`;
       case "assign":
-        return html`${this.select("id","Steuernder Thermostat",this.choices(d.oldId).map(k=>[k,this.name(k)+" · "+k]))}
-        ${d.oldId!==d.id&&this.rooms[d.oldId]?html`<p>Speichern überträgt den Plan von ${this.name(d.oldId)} auf ${this.name(d.id)}.</p>`:nothing}
-        ${this.rooms[d.id]&&this.choices(d.id).length>1?this.button("more","Weiteren Thermostat einrichten",()=>this.assign(this.choices(d.id).find(k=>k!==d.id)!)):nothing}
+        return html`${this.select("id",t.controllingThermostat,this.choices(d.oldId).map(k=>[k,this.name(k)+" · "+k]))}
+        ${d.oldId!==d.id&&this.rooms[d.oldId]?html`<p>${t.transferPlan(this.name(d.oldId), this.name(d.id))}</p>`:nothing}
+        ${this.rooms[d.id]&&this.choices(d.id).length>1?this.button("more",t.addThermostat,()=>this.assign(this.choices(d.id).find(k=>k!==d.id)!)):nothing}
          ${this.select(
             "helper",
             t.plan,
             this.plans.map((s) => [s.id, s.name]),
-            "Neuen Helfer erstellen",
+            t.createHelper,
           )}
           <div class="pair">
-            ${this.field("comfort", "Komfort · " + this.unit, "number")}${this.field("eco", "Eco · " + this.unit, "number")}
+            ${this.field("comfort", t.comfort + " · " + this.unit, "number")}${this.field("eco", "Eco · " + this.unit, "number")}
           </div>
           ${this.roomPrioritySources().length ? this.select("priority_entity", t.prioritySource, this.roomPrioritySources(), t.none) : nothing}
           ${this.priority(d.priority_entity).length ? this.select("priority", t.priority, this.priority(d.priority_entity), t.firstOption) : nothing}
@@ -1083,7 +1194,7 @@ class Schedule extends LitElement {
                 @change=${(event: Event) => d.holiday_inverted = (event.target as HTMLInputElement).checked} />
               ${t.holidayInverted}</label>
               ${this.select("holiday_helper", t.holidaySchedule, this.holidaySchedules(), t.holidayNormal, t.missing)}
-              ${this.select("holiday_weekday", t.holidayWeekday, days.map((day) => [day, this.weekdayLabel(day)]), t.holidayCalendarDay)}
+              ${this.select("holiday_weekday", t.holidayWeekday, dayOptions, t.holidayCalendarDay)}
               ${presets.length ? this.select("holiday_profile", t.holidayProfile, presets, t.holidayBlockValues) : nothing}
               ${this.priority(d.priority_entity).length ? this.select("holiday_priority", t.holidayPriority, this.priority(d.priority_entity), t.holidayBlockValues) : nothing}
               ${this.holidayWarnings(d).map((warning) => html`<p class="schedule-warning" role="status">${warning}</p>`)}
@@ -1091,10 +1202,10 @@ class Schedule extends LitElement {
           </fieldset>
           ${sensors(/^(input_boolean|binary_sensor)\./).length ? html`
             ${this.select("vacation", t.vacation, sensors(/^(input_boolean|binary_sensor)\./), t.none)}
-            ${d.vacation ? this.select("vacation_profile", "Profil", presets, "Profil auswählen") : nothing}` : nothing}
+            ${d.vacation ? this.select("vacation_profile", t.profile, presets, t.selectProfile) : nothing}` : nothing}
           ${d.vacation && this.priority(d.priority_entity).length ? this.select("vacation_priority", t.vacation + " · " + t.priority, this.priority(d.priority_entity), t.vacationInherit) : nothing}
           <label
-            >Kategorie der Automation<input
+            >${t.automationCategory}<input
               list="categories"
               data-help=${this.tip("category")} aria-description=${this.tip("category")}
               .value=${d.category}
@@ -1103,10 +1214,10 @@ class Schedule extends LitElement {
           <datalist id="categories">
             ${this.categories.map((c) => html`<option value=${c.name}></option>`)}
           </datalist>
-          <p>${this.targets?.[d.id]?.group ? t.wholeGroup : html`Speichern aktiviert den Plan für ${this.name(d.id)}.`}</p>
+          <p>${this.targets?.[d.id]?.group ? t.wholeGroup : t.applyPlan(this.name(d.id))}</p>
           ${
             this.rooms[d.id]
-              ? this.button("unlink", "Zuordnung lösen", () => {
+              ? this.button("unlink", t.unlink, () => {
                   d.unlink = true;
                   this.run(() => this.save());
                 })
@@ -1137,7 +1248,7 @@ class Schedule extends LitElement {
         const inherited = this.inheritedTemperature(d.profile, d.plan.id);
         const temperatureLabel = t.temperature + " · " + this.unit;
         return html`<div class="pair">
-            ${this.select("from", "Von", times("from"))}${this.select("to", "Bis", times("to"))}
+            ${this.select("from", t.from, times("from"))}${this.select("to", t.to, times("to"))}
           </div>
           ${this.select("profile", t.temperatureProfile, presets, t.roomComfort)}
           <label class="check"><input type="checkbox" .checked=${d.customTemperature}
@@ -1163,18 +1274,18 @@ class Schedule extends LitElement {
           }`;
       }
       case "days":
-        return html`${this.select("source", "Kopieren von", dayOptions)}
+        return html`${this.select("source", t.copyFrom, dayOptions)}
           <div class="actions">
-            ${this.button("all", "Alle", () => {
+            ${this.button("all", t.allDays, () => {
               d.targets = days.filter((k) => k !== d.source);
               this.requestUpdate();
-            })}${this.button("weekend", "Wochenende", () => {
+            })}${this.button("weekend", t.weekend, () => {
               d.targets = days.slice(5);
               this.requestUpdate();
             })}
           </div>
-          ${days.map((k, i) => html`<label class="check"><input type="checkbox" data-help=${this.tip("day")} aria-description=${this.tip("day")} .checked=${d.targets.includes(k)} @change=${(e: any) => (d.targets = e.target.checked ? [...d.targets, k] : d.targets.filter((x: string) => x !== k))} />${names[i]}</label>`)}
-          <p>Die gewählten Tage werden ersetzt.</p>`;
+          ${dayOptions.map(([k, name]) => html`<label class="check"><input type="checkbox" data-help=${this.tip("day")} aria-description=${this.tip("day")} .checked=${d.targets.includes(k)} @change=${(e: any) => (d.targets = e.target.checked ? [...d.targets, k] : d.targets.filter((x: string) => x !== k))} />${name}</label>`)}
+          <p>${t.replaceDays}</p>`;
       case "priority":
         return html`${this.select("eid", t.choosePriority, this.prioritySources(), t.addPriority)}${!d.eid ? this.field("name", t.name) : nothing}${this.field("value", t.newOption, "text", "Standard")}`;
       case "preset":
@@ -1187,10 +1298,7 @@ class Schedule extends LitElement {
             : nothing
         }`;
       case "remove":
-        return html`<p>
-          „${d.plan.name}“ aus Home Assistant löschen? Dies entfernt alle
-          Zeitblöcke.
-        </p>`;
+        return html`<p>${t.confirmDelete(d.plan.name)}</p>`;
       case "legacy":
         return html`<p>${this.tip("unlinkLegacy")}</p>`;
       case "savedTargets":
@@ -1198,7 +1306,7 @@ class Schedule extends LitElement {
           ${this.savedTargets().map((id) => this.button("assign", this.name(id) + " · " + id, () => this.assign(id)))}
         </div>`;
       default:
-        return this.field("name", "Name");
+        return this.field("name", t.name);
     }
   }
   trackMinute(track: HTMLElement, x: number) {
@@ -1269,19 +1377,20 @@ class Schedule extends LitElement {
   }
   week() {
     const p = this.plan;
-    if (!p) return html`<p>Bitte einen Zeitplan anlegen.</p>`;
+    const t = this.t;
+    if (!p) return html`<p>${t.createPlan}</p>`;
     return html`<section class="week">
       <div class="title">
         <h2>${this.t.week} · ${p.name}</h2>
-        ${this.button("days", "Tage kopieren", () => this.show("days", { source: days[0], targets: [], plan: p }))}
+        ${this.button("days", t.copyDays, () => this.show("days", { source: days[0], targets: [], plan: p }))}
       </div>
       <div class="axis">
         ${[0, 3, 6, 9, 12, 15, 18, 21, 24].map((n) => html`<span>${n}</span>`)}
       </div>
       ${days.map(
-        (day, i) =>
+        (day) =>
           html`<div class="row">
-            <span>${names[i].slice(0, 2)}</span>
+            <span>${this.weekdayLabel(day).slice(0, 2)}</span>
             <div
               class="track"
               @pointerdown=${(e: PointerEvent) => this.drag(e, day)}
@@ -1292,7 +1401,7 @@ class Schedule extends LitElement {
                   z = minutes(b.to),
                   d = b.data || {},
                   temperature = d.ms_temperature != null ? this.format(d.ms_temperature) + " " + this.unit : "",
-                  profile = this.presets[d.ms_profile]?.name ?? (temperature ? "" : "Komfort"),
+                  profile = this.presets[d.ms_profile]?.name ?? (temperature ? "" : t.comfort),
                   text = [profile, temperature, d.ms_priority].filter(Boolean).join(" · ");
                 return html`<button
                   class="block"
@@ -1307,7 +1416,7 @@ class Schedule extends LitElement {
                 </button>`;
               })}
             </div>
-            ${this.button("addBlock", "+", () => this.edit(day, -1), names[i] + " · " + this.tip("addBlock"))}
+            ${this.button("addBlock", "+", () => this.edit(day, -1), this.weekdayLabel(day) + " · " + this.tip("addBlock"))}
           </div>`,
       )}
       <p class="legend">${this.t.ecoLegend}</p>
@@ -1325,10 +1434,10 @@ class Schedule extends LitElement {
     const title = d
       ? (
           {
-            area:"Raum wählen",
+            area: t.chooseRoom,
             assign: this.room(d.id || ""),
-            block: names[days.indexOf(d.day)],
-            days: "Tage kopieren",
+            block: this.weekdayLabel(d.day),
+            days: t.copyDays,
             preset: t.temperatureProfile,
             priority: t.addPriority,
             new: t.new,
@@ -1355,7 +1464,7 @@ class Schedule extends LitElement {
           <fieldset class="shell" ?disabled=${this.busy}>
             <label
               >${t.plan}<select
-                class="plans"
+                class="plans" aria-label=${t.plan}
                 data-help=${this.tip("plan")} aria-description=${this.tip("plan")}
                 @change=${(e: any) => {
                   this.active = e.target.value;
@@ -1366,10 +1475,10 @@ class Schedule extends LitElement {
               </select></label
             >
             <div class="actions">
-              ${this.button("new", t.new, () => this.show("new", { name: "" }))}${p ? html`${this.button("copy", t.copy, () => this.show("copy", { plan: p, name: p.name + " · Kopie" }))}${this.button("rename", t.rename, () => this.show("rename", { plan: p, name: p.name }))}${this.button("removePlan", t.remove, () => this.show("remove", { plan: p }))}` : nothing}${this.button("refresh", "↻", () => this.run(async () => {}), this.tip("refresh"))}
+              ${this.button("new", t.new, () => this.show("new", { name: "" }))}${p ? html`${this.button("copy", t.copy, () => this.show("copy", { plan: p, name: p.name + " · " + t.copySuffix }))}${this.button("rename", t.rename, () => this.show("rename", { plan: p, name: p.name }))}${this.button("removePlan", t.remove, () => this.show("remove", { plan: p }))}` : nothing}${this.button("refresh", "↻", () => this.run(async () => {}), this.tip("refresh"))}
             </div>
             <p class="assigned">
-              ${assigned.map((id) => (this.targets?.[id]?.group ? t.group + " · " : "") + this.room(id) + " · " + id).join("  /  ") || "Keine Zuordnung"}
+              ${assigned.map((id) => (this.targets?.[id]?.group ? t.group + " · " : "") + this.room(id) + " · " + id).join("  /  ") || t.noAssignment}
             </p>
             ${this.savedTargets().length ? this.button("savedTargets", t.savedTargets, () => this.show("savedTargets")) : nothing}
             <nav>
