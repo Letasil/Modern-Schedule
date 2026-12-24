@@ -1,32 +1,43 @@
-# Modern-Schedule 1.7.2
+# Modern-Schedule 2.0.0
 
 Modern-Schedule ist eine Heizungssteuerung von [SmartSphere](https://www.smart-sphere.eu/) für Home Assistant. Eine Lovelace-Karte verbindet die Raumübersicht mit der Wochenplanung. Die Integration führt die Temperaturwechsel auch bei geschlossenem Browser aus.
 
-**[Modern-Schedule v1.7.2 herunterladen](https://github.com/Letasil/Modern-Schedule/releases/download/v1.7.2/modern_schedule.zip)**
+**[Modern-Schedule v2.0.0 herunterladen](https://github.com/Letasil/Modern-Schedule/releases/download/v2.0.0/modern_schedule.zip)**
 
 ![Wochenplan mit Komfort- und Nachtblöcken](docs/week-dark.png)
 
 ## Screenshots
 
-| Raumübersicht | Zeitblock mit Temperatur und Priorität |
+| Raumübersicht | Zeitblock mit eigenem Sollwert |
 | --- | --- |
 | ![Räume im dunklen Design](docs/rooms-dark.png) | ![Zeitblock im dunklen Design](docs/editor-dark.png) |
 | ![Räume im hellen Design](docs/rooms-light.png) | ![Zeitblock im hellen Design](docs/editor-light.png) |
 
-| Vorhandene Helfer und Profilprüfung | Hilfe für Prioritäten |
+| Temperaturprofile | Hilfe beim Anlegen eines Profils |
 | --- | --- |
 | ![Profile im dunklen Design](docs/profiles-dark.png) | ![Hilfe im dunklen Design](docs/help-dark.png) |
 | ![Profile im hellen Design](docs/profiles-light.png) | ![Hilfe im hellen Design](docs/help-light.png) |
 
 ![Wochenplan im hellen Design](docs/week-light.png)
 
-Die Beispielinstallation zeigt zuerst die Heizgruppen für Büro und Flur. Danach folgt das einzelne Empfangsthermostat. Der Zeitblock-Editor zeigt das Profil **Komfort**, den Sollwert **21,5 °C** und die Priorität **Standard** als getrennte Einstellungen.
+Die Beispielinstallation zeigt zuerst die Heizgruppen für Büro und Flur. Danach folgt das einzelne Empfangsthermostat. Der Zeitblock-Editor zeigt das Profil **Komfort** mit einem eigenen Sollwert von **21,5 °C** für Montag von 04:00 bis 08:00 Uhr.
+
+## Update auf 2.0.0
+
+Modern-Schedule regelt nur noch die Solltemperatur nach Zeitplan. Pro Block legst du Anfang, Ende und Temperatur fest. Du kannst einen festen Wert, ein Temperaturprofil oder den Komfortwert des Raums verwenden. Außerhalb der Blöcke gilt Eco. Feiertags- und Urlaubsregeln bleiben verfügbar.
+
+**Umstieg von 1.x**
+
+- Prioritäten und die Ausgabe von Profilnamen an `input_select` entfallen. Prüfe vor dem Update eigene Automationen, die bisher auf diese Änderungen reagiert haben. Sichere deine Konfiguration für einen eventuellen Rückwechsel.
+- Vorhandene Auswahlhelfer und ihre Werte bleiben erhalten. Modern-Schedule entfernt die alten Verknüpfungen beim Start. Temperaturen, Profile, Raumzuordnungen und native Zeitpläne bleiben erhalten.
+- Alte Blockdaten unter `ms_priority` haben keine Wirkung mehr. Beim Speichern oder Kopieren eines Plans entfernt die Karte dieses Feld aus dem geschriebenen Plan. Andere Zusatzdaten bleiben erhalten.
+- In HACS die Integration aktualisieren, Home Assistant neu starten und die vorhandene Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=2.0.0` ändern. Danach alle geöffneten Dashboards neu laden.
 
 ## Installation
 
 1. Den Inhalt des Release-Anhangs **modern_schedule.zip** in **custom_components/modern_schedule/** entpacken.
 2. Home Assistant neu starten. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Modern-Schedule** auswählen. Für die Bearbeitung ist ein Administratorkonto erforderlich.
-3. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/modern_schedule_assets/panel.js?v=1.7.2` als JavaScript-Modul hinzufügen. Die Ressourcenverwaltung setzt gegebenenfalls den erweiterten Benutzermodus voraus.
+3. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/modern_schedule_assets/panel.js?v=2.0.0` als JavaScript-Modul hinzufügen. Die Ressourcenverwaltung setzt gegebenenfalls den erweiterten Benutzermodus voraus.
 4. Eine manuelle Karte hinzufügen. Die gleiche Oberfläche ist auch über die Seitenleiste erreichbar.
 
 ```yaml
@@ -58,7 +69,7 @@ Die [Prüfmatrix](docs/testing.md) beschreibt die automatisierten Tests und ihre
 
 **Beispiel für einen gemeinsamen Plan** · Büro und Besprechung demselben Helfer zuweisen. Montag 04:00 bis 08:00 als Komfort eintragen. Beide Thermostate verwenden ihre jeweilige Komforttemperatur. Ein eigenes Profil mit 20 °C gilt für beide. Außerhalb der Blöcke gilt der Eco-Wert des jeweiligen Thermostats.
 
-**Woche** · Auf freier Fläche ziehen, einen Block verschieben oder die Ränder ziehen. Mit **+** einen Block ohne Ziehen anlegen. Im Dialog Anfang und Ende wählen. **Temperaturprofil**, **Temperatur** und **Priorität** sind getrennte Einstellungen. Mit **Temperatur überschreiben** gilt für diesen Block der eingetragene Sollwert. Ohne Überschreibung übernimmt der Block die Temperatur des Profils oder die Komforttemperatur des Raums. Für Zeiträume über Mitternacht zwei Blöcke bis 24:00 und ab 00:00 verwenden. Das Raster umfasst 15 Minuten, und der Editor übernimmt vorhandene abweichende Zeiten. **Tage kopieren** ersetzt die ausgewählten Zieltage.
+**Woche** · Auf freier Fläche ziehen, einen Block verschieben oder die Ränder ziehen. Mit **+** einen Block ohne Ziehen anlegen. Im Dialog Anfang und Ende wählen. Dann das Temperaturprofil oder **Komfort je Raum** auswählen. Mit **Temperatur überschreiben** gilt für diesen Block der eingetragene Sollwert. Ohne Überschreibung übernimmt der Block die Temperatur des Profils oder die Komforttemperatur des Raums. Für Zeiträume über Mitternacht zwei Blöcke bis 24:00 und ab 00:00 verwenden. Das Raster umfasst 15 Minuten, und der Editor übernimmt vorhandene abweichende Zeiten. **Tage kopieren** ersetzt die ausgewählten Zieltage.
 
 **Profile** · Komfort, Eco, Nacht, Abwesend und Frostschutz stehen als bearbeitbare Profile bereit. Eigene Profile lassen sich anlegen, bearbeiten und nach dem Entfernen aller Verwendungen löschen. Die Raumwerte für Komfort und Eco bleiben individuell konfigurierbar.
 
@@ -66,34 +77,9 @@ Die [Prüfmatrix](docs/testing.md) beschreibt die automatisierten Tests und ihre
 
 **Bedienhilfe** · Zeige mit der Maus auf ein Bedienelement oder fokussiere es per Tastatur, um seine Erklärung zu lesen. **Hilfe** zeigt Informationen zur aktuellen Ansicht oder zum Dialog. Bei geöffneter Hilfe kannst du auch auf dem Touchscreen auf ein Bedienelement tippen, um seine Erklärung zu lesen. Tippe erneut auf **Hilfe**, um weiterzuarbeiten. Beschriftungen und Hilfe folgen der deutschen oder englischen Sprache von Home Assistant. Die Namen deiner Räume, Zeitpläne und Profile werden so angezeigt, wie du sie gespeichert hast.
 
-### Temperaturprofile mit einem Helfer verknüpfen
-
-1. **Profile → Profilhelfer** öffnen. Das Auswahlfeld listet vorhandene Helfer aus Home Assistant auf, einschließlich YAML-Helfern.
-2. Einen Helfer wählen, zum Beispiel `input_select.heizprofil`. Ein oder mehrere passende Profile markieren und **Zuordnung speichern** drücken. Die Integration speichert die Zuordnungen in Home Assistant.
-3. Um zu wechseln, dasselbe Profil unter einem anderen Helfer markieren und speichern. Jedes Profil hat höchstens einen Helfer. Zum Lösen das Häkchen entfernen oder **Auswahl aufheben** wählen und speichern. Der Helfer bleibt erhalten.
-
-Ein ausdrücklich ausgewähltes Zeitblock-, Feiertags- oder Urlaubsprofil setzt die gleichnamige Option des verknüpften Helfers. Der Helfer dient als Ausgabe. Manuelle Änderungen am Helfer überschreiben keinen Zeitplan. Individuelle Raumtemperaturen und Zeiträume ohne Profil ändern den Helfer nicht. Verlangen mehrere Räume gleichzeitig verschiedene Optionen desselben Helfers, bleibt dessen Wert unverändert. Die Thermostate erhalten ihre jeweiligen Temperaturen.
-
-**Beispiel für einen bestehenden YAML-Helfer**
-
-```yaml
-input_select:
-  heizprofil:
-    name: Heizprofil
-    options:
-      - Komfort
-      - Eco
-      - Nacht
-      - Urlaub
-```
-
-Die Schreibweise muss exakt stimmen. Doppelte Einträge und Sonderzeichen vermeiden. Leerzeichen sind erlaubt. Ein fehlendes Temperaturprofil kannst du unter **Profil anlegen** erstellen. Fehlt die passende Option, ergänze sie im Profilhelfer in Home Assistant. Für YAML-Änderungen die Home-Assistant-Konfiguration neu laden. **Profile → Hilfe** erklärt die Zuordnung. Für die Raumpriorität wählst du eine eigene Liste.
-
-**Prioritäten** · Über **Profile → Priorität anlegen** eine Liste erstellen oder eine vorhandene Liste um eine Option erweitern. Unter **Räume → Zahnrad → Prioritätenliste** die passende Liste und anschließend die Raumpriorität wählen. Änderst du nur die Raumpriorität, behält das Thermostat seinen aktuellen Sollwert. Ein Zeitblock kann die Raumpriorität übernehmen oder eine eigene Option festlegen. Bei mehreren zugeordneten Listen stehen im Block die gemeinsamen Optionen zur Verfügung. Ein YAML-Beispiel steht im Dialog **Priorität anlegen** unter **Hilfe**.
-
 ### Feiertags-Zeitplan
 
-![Feiertagseinstellungen mit Sensor, Feiertags-Zeitplan, Profil und Priorität](docs/holiday-dark.png)
+![Feiertagseinstellungen mit Sensor, Feiertags-Zeitplan und Profil](docs/holiday-dark.png)
 
 Unter **Räume → Zahnrad → Feiertag** den **Feiertagssensor** auswählen. Danach kann unter **Feiertags-Zeitplan** ein verfügbarer Zeitplan gewählt werden. Die Liste zeigt die Namen der editierbaren Pläne und die zugeordneten Räume, sofern vorhanden. Jedes Heizgerät und jede Heizgruppe kann einen eigenen Feiertags-Zeitplan verwenden.
 
@@ -101,15 +87,13 @@ Bei aktivem Feiertag übernimmt der gewählte Plan sofort mit dem Zeitblock, der
 
 Unter **Wochentag am Feiertag** kannst du zum Beispiel **Sonntag** wählen. Fällt der Feiertag auf einen Mittwoch, gelten dann am Mittwoch die Sonntagsblöcke zur jeweiligen lokalen Uhrzeit. Die Tagesauswahl bezieht sich auf den gewählten Feiertags-Zeitplan oder auf den normalen Plan, wenn kein eigener Plan gewählt ist. Die Vorgabe **Aktueller Wochentag** übernimmt den tatsächlichen Kalendertag.
 
-Ein optionales **Feiertagsprofil** überschreibt die Solltemperatur während aktiver Feiertagsblöcke. Außerhalb dieser Blöcke gilt Eco. Wenn du den normalen Plan und die Einstellung **Aktueller Wochentag** beibehältst, gilt das Feiertagsprofil ganztägig. Eine optionale **Feiertagspriorität** gilt, solange der Feiertag aktiv ist. Ohne eigene Auswahl gilt die Block- oder Raumpriorität.
+Ein optionales **Feiertagsprofil** überschreibt die Solltemperatur während aktiver Feiertagsblöcke. Außerhalb dieser Blöcke gilt Eco. Wenn du den normalen Plan und die Einstellung **Aktueller Wochentag** beibehältst, gilt das Feiertagsprofil ganztägig.
 
-**Urlaub** hat weiterhin Vorrang. Ein Urlaubsprofil kann über einen binären Sensor oder einen Schalter aktiviert werden. Die Raumzuordnung kann zusätzlich eine Urlaubspriorität festlegen.
+**Urlaub** hat weiterhin Vorrang. Ein Urlaubsprofil kann über einen binären Sensor oder einen Schalter aktiviert werden.
 
 **Automationen** · Beim Zuordnen wird pro Hauptthermostat oder Heizgruppe eine Automation mit stabiler ID angelegt oder aktualisiert. Der Bereich kommt aus Home Assistant. Für die Kategorie einen vorhandenen Namen auswählen oder einen neuen eingeben. Die Installation benötigt die native Bearbeitung von Automationen mit eingebundener automations.yaml. Bei einem Konflikt mit einer fremden Automation wird der Vorgang abgebrochen.
 
 ## FAQ
-
-**Warum kann ich nur „Wie im Raum“ wählen?** Lege unter **Profile → Priorität anlegen** Optionen an. Wenn mehrere Listen dem Zeitplan zugeordnet sind, muss die gewünschte Option in allen vorkommen.
 
 **Was bleibt beim Lösen einer Zuordnung erhalten?** Der native Zeitplan bleibt für andere Geräte verfügbar.
 
