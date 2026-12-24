@@ -502,59 +502,6 @@ dialog {
   }
 }
 
-.links {
-  overflow-wrap: anywhere;
-}
-.links label {
-  grid-template-columns: minmax(0, 1fr);
-}
-.links select {
-  min-width: 0;
-}
-.choices {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(158px, 100%), 1fr));
-  gap: 10px;
-  margin: 16px 0;
-}
-.choices label {
-  margin: 0;
-  padding: 12px;
-  border: 1px solid var(--edge);
-  border-radius: 12px;
-  background: var(--glass);
-  cursor: pointer;
-  color: inherit;
-  align-items: center;
-}
-.choices label:has(:checked) {
-  background: #ff6b351c;
-  border-color: #ff6b3580;
-}
-.choices label:has(:disabled) {
-  color: var(--muted);
-  cursor: default;
-}
-.choices input {
-  accent-color: var(--heat);
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-}
-.choices small {
-  display: block;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-pre {
-  white-space: pre-wrap;
-  background: var(--glass);
-  padding: 12px;
-  border-radius: 12px;
-}
-
-.links > label {display:grid}
-.links small, .device-id {display:block;overflow-wrap:anywhere;color:var(--muted)}
 article > h3:has(+ button) {display:inline-block;width:calc(100% - 55px)}
 article > h3 + button, .device-heading > button:not(.summary) {border-radius:50%;font-size:18px}
 .device-heading {display:flex;align-items:flex-start;gap:8px}

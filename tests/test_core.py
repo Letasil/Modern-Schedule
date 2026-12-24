@@ -104,30 +104,24 @@ async def run(folder):
                     policy["alias"]="Modern-Schedule · Büro neu"
                 helper=(await ws("schedule/create",name="Heizung Büro"))["id"]
                 assert any(h["id"]==helper for h in await ws("schedule/list"))
-                p={"helper":helper,"comfort":22,"eco":18,"priority_entity":"input_select.prioritaet","priority":"Normal"}
+                p={"helper":helper,"comfort":22,"eco":18}
                 await ws("modern_schedule/configure",climate=eid,profile=p,previous=None)
-                def state(temp,priority):
+                def state(temp):
                     assert hass.states.get(eid).attributes["temperature"] == temp, hass.states.get(eid)
-                    assert hass.states.get("input_select.prioritaet").state == priority, hass.states.get("input_select.prioritaet")
-                state(18,"Normal")
+                    assert hass.states.get("input_select.prioritaet").state == "Normal"
+                    assert hass.states.get("input_select.heizprofil").state == "Komfort"
+                state(18)
                 day=["monday","tuesday","wednesday","thursday","friday","saturday","sunday"][dt_util.now().weekday()]
                 async def block(data):
                     await ws("schedule/update",name="Heizung Büro",schedule_id=helper,**{day:[{"from":"00:00","to":"24:00","data":data}]})
                     await hass.async_block_till_done()
-                await block({});state(22,"Normal")
-                # Changing a room priority must preserve a manual thermostat setpoint.
-                await hass.services.async_call("climate", "set_temperature", {"entity_id": eid, "temperature": 20.5}, blocking=True)
-                priority_only = {**p, "priority": "Hoch"}
-                await ws("modern_schedule/configure", climate=eid, profile=priority_only, previous=p)
-                state(20.5, "Hoch")
-                await ws("modern_schedule/configure", climate=eid, profile=p, previous=priority_only)
-                state(20.5, "Normal")
-                await block({"ms_temperature":23.5,"ms_priority":"Hoch"});state(23.5,"Hoch")
-                await block({"ms_profile":"comfort","ms_temperature":21.5,"ms_priority":"Normal"});state(21.5,"Normal")
-                await block({"ms_profile":"comfort","ms_temperature":21.5,"ms_priority":"Hoch"});state(21.5,"Hoch")
-                await block({"ms_profile":"night","ms_temperature":21.5,"ms_priority":"Hoch"});state(21.5,"Hoch")
-                await block({"ms_profile":"night","ms_priority":"Hoch"});state(19,"Hoch")
-                await block({});state(22,"Normal")
+                await block({});state(22)
+                await block({"ms_temperature":23.5,"ms_priority":"Hoch"});state(23.5)
+                await block({"ms_profile":"comfort","ms_temperature":21.5,"ms_priority":"Normal"});state(21.5)
+                await block({"ms_profile":"comfort","ms_temperature":21.5,"ms_priority":"Hoch"});state(21.5)
+                await block({"ms_profile":"night","ms_temperature":21.5,"ms_priority":"Hoch"});state(21.5)
+                await block({"ms_profile":"night","ms_priority":"Hoch"});state(19)
+                await block({});state(22)
                 await ws("modern_schedule/configure",False,climate=eid,profile=p,previous=None)
                 await ws("modern_schedule/configure",False,climate=eid,profile={**p,"priority":"Ungültig"},previous=p)
                 await ws("modern_schedule/configure",False,climate=eid,profile={**p,"eco":100},previous=p)
@@ -136,77 +130,66 @@ async def run(folder):
                 assert settings["entities"][helper].startswith("schedule.")
                 assert "night" in settings["presets"]
                 await ws("modern_schedule/settings",previous=settings["presets"],presets={**settings["presets"],"custom":{"name":"Test","temperature":20}})
-                await block({"ms_profile":"custom"});state(20,"Normal")
+                await block({"ms_profile":"custom"});state(20)
                 current = (await ws("modern_schedule/settings"))["presets"]
                 await ws("modern_schedule/settings",previous=current,presets={**current,"custom":{"name":"Test neu","temperature":20.5},"other":{"name":"Zweites Profil","temperature":19.7}})
-                state(20.5,"Normal")
+                state(20.5)
                 current = (await ws("modern_schedule/settings"))["presets"]
                 assert current["custom"]["name"] == "Test neu"
                 assert current["other"]["temperature"] == 19.7
                 await ws("modern_schedule/settings",previous=current,presets={key: item for key, item in current.items() if key != "other"})
                 assert "other" not in (await ws("modern_schedule/settings"))["presets"]
 
-                created = await ws("input_select/create",name="Heizvorrang",options=["Standard", "Frostschutz"])
-                priority_id = created["id"]
-                await ws("input_select/update",input_select_id=priority_id,name="Heizvorrang",options=["Standard", "Frostschutz", "Gäste"])
-                assert next(item["options"] for item in await ws("input_select/list") if item["id"] == priority_id) == ["Standard", "Frostschutz", "Gäste"]
                 second="climate.lager"
                 thermostat(hass, entry, second, "shelly", "Shelly", "BLU TRV", area=area["area_id"])
                 assert set((await ws("modern_schedule/settings"))["targets"]) == {eid, second}
                 other={"helper":helper,"comfort":21,"eco":16}
                 await ws("modern_schedule/configure",climate=second,previous=None,profile=other)
-                await block({"ms_temperature":24});state(24,"Normal")
+                await block({"ms_temperature":24});state(24)
                 assert hass.states.get(second).attributes["temperature"]==24
                 selector="input_select.heizprofil"
                 original=(await ws("modern_schedule/settings"))["presets"]
                 linked={**original,**{k:{**original[k],"selector":selector} for k in ("night","eco")}}
                 for wrong in ("input_select.fehlt","input_select.prioritaet","binary_sensor.invalid",selector):
                     await ws("modern_schedule/settings",False,previous=original,presets={**original,"away":{**original["away"],"selector":wrong}})
-                await ws("modern_schedule/settings",previous=original,presets=linked)
+                await ws("modern_schedule/settings",False,previous=original,presets=linked)
+                legacy = {**p, "priority_entity": "input_select.prioritaet", "priority": "Hoch",
+                          "holiday_priority": "Hoch", "vacation_priority": "Hoch"}
+                hass.config_entries.async_update_entry(entry, options={**entry.options,
+                    "profiles": {eid: legacy, second: other}, "presets": linked})
                 assert await hass.config_entries.async_reload(entry.entry_id)
-                assert (await ws("modern_schedule/settings"))["presets"]==linked
-                await block({"ms_profile":"night"})
-                assert hass.states.get(selector).state=="Nacht"
-                await block({"ms_profile":"night","ms_temperature":21.5,"ms_priority":"Hoch"});state(21.5,"Hoch")
-                assert hass.states.get(selector).state=="Nacht"
-                await block({"ms_profile":"eco"})
-                assert hass.states.get(selector).state=="Eco"
+                assert (await ws("modern_schedule/settings"))["presets"] == original
+                assert await ws("modern_schedule/profiles") == {eid:p, second:other}
+                await block({"ms_profile":"night","ms_priority":"Hoch"})
+                state(19)
                 await ws("modern_schedule/configure",False,climate=second,previous=other,profile={**other,"priority_entity":selector,"priority":"Eco"})
-                conflict={**other,"holiday":"binary_sensor.test","holiday_profile":"night"}
-                hass.states.async_set("binary_sensor.test","on")
-                await ws("modern_schedule/configure",climate=second,previous=other,profile=conflict)
-                assert hass.states.get(selector).state=="Eco"
-                await ws("modern_schedule/configure",climate=second,previous=conflict,profile=other)
-                await ws("modern_schedule/settings",previous=linked,presets=original)
-                await block({"ms_profile":"night"})
-                assert hass.states.get(selector).state=="Eco"
                 await block({"ms_temperature":24})
-                extended={**p,"holiday":"binary_sensor.feiertag","holiday_profile":"night","vacation":"input_boolean.urlaub","vacation_profile":"away","vacation_priority":"Hoch"}
+                extended={**p,"holiday":"binary_sensor.feiertag","holiday_profile":"night","vacation":"input_boolean.urlaub","vacation_profile":"away"}
                 await ws("modern_schedule/configure",climate=eid,profile=extended,previous=p)
-                for sensor,value,temp,priority in [
-                    ("binary_sensor.feiertag","on",19,"Normal"),("input_boolean.urlaub","on",16,"Hoch"),
-                    ("input_boolean.urlaub","off",19,"Normal"),("binary_sensor.feiertag","off",24,"Normal")]:
+                for sensor,value,temp in [
+                    ("binary_sensor.feiertag","on",19),("input_boolean.urlaub","on",16),
+                    ("input_boolean.urlaub","off",19),("binary_sensor.feiertag","off",24)]:
                     hass.states.async_set(sensor,value)
-                    await hass.async_block_till_done();state(temp,priority)
+                    await hass.async_block_till_done();state(temp)
                 inverted={**extended,"holiday":"binary_sensor.arbeitstag","holiday_inverted":True}
                 hass.states.async_set("binary_sensor.arbeitstag","on")
                 await ws("modern_schedule/configure",climate=eid,profile=inverted,previous=extended)
-                state(24,"Normal")
-                for sensor,value,temp,priority in [
-                    ("binary_sensor.arbeitstag","off",19,"Normal"),
-                    ("input_boolean.urlaub","on",16,"Hoch"),
-                    ("input_boolean.urlaub","off",19,"Normal"),
-                    ("binary_sensor.arbeitstag","unavailable",24,"Normal"),
-                    ("binary_sensor.arbeitstag","unknown",24,"Normal"),
-                    ("binary_sensor.arbeitstag","on",24,"Normal")]:
+                state(24)
+                for sensor,value,temp in [
+                    ("binary_sensor.arbeitstag","off",19),
+                    ("input_boolean.urlaub","on",16),
+                    ("input_boolean.urlaub","off",19),
+                    ("binary_sensor.arbeitstag","unavailable",24),
+                    ("binary_sensor.arbeitstag","unknown",24),
+                    ("binary_sensor.arbeitstag","on",24)]:
                     hass.states.async_set(sensor,value)
-                    await hass.async_block_till_done();state(temp,priority)
+                    await hass.async_block_till_done();state(temp)
                 assert (await ws("modern_schedule/profiles"))[eid]["holiday_inverted"] is True
-                await block({"ms_profile":"comfort","ms_temperature":23.5,"ms_priority":"Hoch"});state(23.5,"Hoch")
+                await block({"ms_profile":"comfort","ms_temperature":23.5,"ms_priority":"Hoch"});state(23.5)
                 hass.states.async_set("binary_sensor.arbeitstag","off")
-                await hass.async_block_till_done();state(19,"Hoch")
+                await hass.async_block_till_done();state(19)
                 hass.states.async_set("binary_sensor.arbeitstag","on")
-                await hass.async_block_till_done();state(23.5,"Hoch")
+                await hass.async_block_till_done();state(23.5)
                 await ws("modern_schedule/configure",False,climate=eid,
                          profile={**inverted,"holiday_inverted":"false"},previous=inverted)
 
@@ -235,69 +218,69 @@ async def run(folder):
                     assert result.status == 200, await result.text()
                 await hass.async_block_till_done()
 
-                state(23.5, "Hoch")
+                state(23.5)
                 hass.states.async_set(holiday, "on")
                 await hass.async_block_till_done()
-                state(20.5, "Hoch")
+                state(20.5)
                 assert hass.states.get(second).attributes["temperature"] == 17.5
 
                 # Changes to the regular schedule stay dormant during the holiday, including native triggers.
                 hass.states.async_set(eid, "heat", {**attrs, "temperature": 22.5})
                 await block({"ms_temperature": 24, "ms_priority": "Normal"})
-                state(22.5, "Hoch")
+                state(22.5)
                 await ws("schedule/update", schedule_id=office_plan, name="Feiertag Büro neu", **{day: [
                     {"from": "00:00", "to": "24:00", "data": {"ms_temperature": 20, "ms_priority": "Hoch"}}
                 ]})
                 await hass.async_block_till_done()
-                state(20, "Hoch")
+                state(20)
 
-                overrides = {**office, "holiday_profile": "night", "holiday_priority": "Normal",
-                             "vacation": "input_boolean.urlaub", "vacation_profile": "away", "vacation_priority": "Hoch"}
+                overrides = {**office, "holiday_profile": "night",
+                             "vacation": "input_boolean.urlaub", "vacation_profile": "away"}
                 await ws("modern_schedule/configure", climate=eid, profile=overrides, previous=office)
-                state(19, "Normal")
+                state(19)
                 hass.states.async_set("input_boolean.urlaub", "on")
-                await hass.async_block_till_done();state(16, "Hoch")
+                await hass.async_block_till_done();state(16)
                 hass.states.async_set("input_boolean.urlaub", "off")
-                await hass.async_block_till_done();state(19, "Normal")
+                await hass.async_block_till_done();state(19)
                 for missing in ("unavailable", "unknown", None):
                     if missing is None:
                         hass.states.async_remove(holiday)
                     else:
                         hass.states.async_set(holiday, missing)
-                    await hass.async_block_till_done();state(24, "Normal")
+                    await hass.async_block_till_done();state(24)
                     assert hass.states.get(second).attributes["temperature"] == 24
                     hass.states.async_set(holiday, "on")
-                    await hass.async_block_till_done();state(19, "Normal")
+                    await hass.async_block_till_done();state(19)
 
                 inverted_plan = {**overrides, "holiday_inverted": True}
                 await ws("modern_schedule/configure", climate=eid, profile=inverted_plan, previous=overrides)
-                state(24, "Normal")
+                state(24)
                 hass.states.async_set(holiday, "off")
-                await hass.async_block_till_done();state(19, "Normal")
+                await hass.async_block_till_done();state(19)
                 hass.states.async_set(holiday, "on")
-                await hass.async_block_till_done();state(24, "Normal")
+                await hass.async_block_till_done();state(24)
                 await ws("modern_schedule/configure", climate=eid, profile=overrides, previous=inverted_plan)
 
                 await ws("schedule/update", schedule_id=office_plan, name="Feiertag Büro neu", **{day: []})
-                await hass.async_block_till_done();state(18, "Normal")
+                await hass.async_block_till_done();state(18)
                 await ws("schedule/update", schedule_id=office_plan, name="Feiertag Büro neu", **{day: [
                     {"from": "00:00", "to": "24:00", "data": {"ms_temperature": 20}}
                 ]})
-                await hass.async_block_till_done();state(19, "Normal")
+                await hass.async_block_till_done();state(19)
                 renamed = "schedule.feiertag_buero_neu"
                 await ws("config/entity_registry/update", entity_id=office_schedule, new_entity_id=renamed)
-                await hass.async_block_till_done();state(19, "Normal")
+                await hass.async_block_till_done();state(19)
                 assert (await ws("modern_schedule/settings"))["entities"][office_plan] == renamed
                 await ws("schedule/delete", schedule_id=office_plan)
-                await hass.async_block_till_done();state(24, "Normal")
+                await hass.async_block_till_done();state(24)
                 assert hass.states.get(second).attributes["temperature"] == 17.5
                 assert (await ws("modern_schedule/profiles"))[eid]["holiday_helper"] == office_plan
                 await ws("modern_schedule/configure", climate=eid, profile=overrides, previous=overrides)
-                state(24, "Normal")
+                state(24)
                 assert await hass.config_entries.async_reload(entry.entry_id)
-                await hass.async_block_till_done();state(24, "Normal")
+                await hass.async_block_till_done();state(24)
                 hass.states.async_set(holiday, "off")
-                await hass.async_block_till_done();state(24, "Normal")
+                await hass.async_block_till_done();state(24)
                 assert hass.states.get(second).attributes["temperature"] == 24
                 await ws("modern_schedule/configure", climate=second, profile=None, previous=storage)
                 await ws("modern_schedule/configure", climate=eid, profile=p, previous=overrides)
@@ -322,9 +305,9 @@ async def run(folder):
                 mapped = {**p, "holiday": holiday, "holiday_helper": week_plan, "holiday_weekday": "sunday"}
                 with patch.object(holiday_day, "now", lambda: clock), patch.object(modern_schedule, "async_track_point_in_utc_time", track_boundary):
                     await ws("modern_schedule/configure", climate=eid, profile=mapped, previous=p)
-                    state(24, "Normal")
+                    state(24)
                     hass.states.async_set(holiday, "on")
-                    await hass.async_block_till_done();state(18, "Normal")
+                    await hass.async_block_till_done();state(18)
                     projected = (await ws("modern_schedule/settings"))["holiday_days"][eid]
                     assert projected["weekday"] == "sunday" and projected["state"] == "off"
                     day_subscription = seq + 1
@@ -333,22 +316,22 @@ async def run(folder):
                     assert snapshot["id"] == day_subscription and snapshot["event"][eid] == projected
                     clock = clock.replace(hour=9, minute=0)
                     pending.pop(clock)(clock)
-                    await hass.async_block_till_done();state(20.5, "Hoch")
+                    await hass.async_block_till_done();state(20.5)
                     snapshot = await asyncio.wait_for(sock.receive_json(), timeout=10)
                     assert snapshot["id"] == day_subscription and snapshot["event"][eid]["state"] == "on"
                     await ws("unsubscribe_events", subscription=day_subscription)
                     await ws("schedule/update", schedule_id=week_plan, name="Sonntagsblöcke", sunday=sunday(21.5))
-                    await hass.async_block_till_done();state(21.5, "Hoch")
+                    await hass.async_block_till_done();state(21.5)
 
                     regular = {**p, "helper": week_plan, "holiday": holiday, "holiday_weekday": "sunday"}
                     await ws("modern_schedule/configure", climate=eid, profile=regular, previous=mapped)
-                    state(21.5, "Hoch")
+                    state(21.5)
                     clock = clock.replace(hour=11)
                     pending.pop(clock)(clock)
-                    await hass.async_block_till_done();state(18, "Normal")
+                    await hass.async_block_till_done();state(18)
                     await ws("modern_schedule/configure", climate=eid, profile=mapped, previous=regular)
                     hass.states.async_set(holiday, "off")
-                    await hass.async_block_till_done();state(24, "Normal")
+                    await hass.async_block_till_done();state(24)
                     assert not pending and not (await ws("modern_schedule/settings"))["holiday_days"]
                     await ws("modern_schedule/configure", False, climate=eid, profile={**mapped,"holiday_weekday":"weekend"}, previous=mapped)
                     await ws("modern_schedule/configure", climate=eid, profile=p, previous=mapped)
@@ -356,7 +339,7 @@ async def run(folder):
                 assert await hass.config_entries.async_reload(entry.entry_id)
                 assert (await ws("modern_schedule/profiles"))[eid]==p
                 await ws("schedule/update",name="Heizung Büro",schedule_id=helper,**{day:[]})
-                await hass.async_block_till_done();state(18,"Normal")
+                await hass.async_block_till_done();state(18)
                 await ws("modern_schedule/configure",climate=eid,profile=None,previous=p)
                 assert not await ws("modern_schedule/profiles")
                 assert len(await ws("schedule/list"))==1
@@ -364,7 +347,7 @@ async def run(folder):
                 await ws("schedule/update",schedule_id=clone,name="Kopie 2",monday=[{"from":"05:00","to":"08:00"}])
                 await ws("schedule/delete",schedule_id=clone)
                 assert len(await ws("schedule/list"))==1
-                await block({"ms_temperature":25});state(18,"Normal")
+                await block({"ms_temperature":25});state(18)
 
                 main, radiators = "climate.haupt", ["climate.links", "climate.rechts", "climate.wand", "climate.aqara", "climate.danfoss"]
                 virtual, underneath = "climate.virtuell", "climate.einzeln"
@@ -468,7 +451,7 @@ async def run(folder):
                 await block({"ms_temperature":20.5})
                 assert hass.states.get(radiators[0]).attributes["temperature"]==20.5
                 assert (await ws("modern_schedule/profiles"))[legacy]==group_profile
-        print("PASS: helpers, profiles, priorities, overrides, automations, reload; native registries, 2/5-device groups, duplicate device aliases, virtual filtering and subscription updates")
+        print("PASS: helpers, profiles, legacy migration, overrides, automations, reload; native registries, 2/5-device groups, duplicate device aliases, virtual filtering and subscription updates")
     finally:
         await hass.async_stop()
 

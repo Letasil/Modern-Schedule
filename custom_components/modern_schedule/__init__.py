@@ -25,7 +25,6 @@ LOG = logging.getLogger(__name__)
 MISSING = {"unavailable", "unknown"}
 TARGETS_CHANGED = DOMAIN + "_targets_changed"
 HOLIDAY_DAYS_CHANGED = DOMAIN + "_holiday_days_changed"
-PRIORITY_FIELDS = {"priority_entity", "priority", "holiday_priority", "vacation_priority"}
 
 
 def schedule_entities(hass):
@@ -40,11 +39,6 @@ def bounded(value, attrs, low, high):
     return number
 
 
-def priority_value(state, value):
-    if state.domain == "input_select" and value in state.attributes.get("options", []):
-        return value
-    raise ValueError("Ungültige Priorität")
-
 
 class Controller:
     def __init__(self, hass, entry):
@@ -52,7 +46,6 @@ class Controller:
         self.entry = entry
         self.listeners = []
         self.lock = asyncio.Lock()
-        self.selector_lock = asyncio.Lock()
         self._topology = None
         self._visible = None
         self._schedule_entities = schedule_entities(hass)
@@ -213,13 +206,11 @@ class Controller:
         recovered = new is not None and new.state not in MISSING and (not old or old.state in MISSING)
         _targets, owners = self.topology
         _visible, visible_owners = self.visible
-        if recovered and any(p.get("selector") == eid for p in self.entry.options.get("presets", {}).values()):
-            self.hass.async_create_task(self.sync_selectors())
         for climate, profile in self.profiles.items():
             if eid.startswith("schedule.") and self.follows_schedule_event(profile, eid):
                 self.hass.async_create_task(self.apply(climate, eid))
             elif eid in (profile.get("holiday"), profile.get("vacation")) or (
-                recovered and (eid in (climate, profile.get("priority_entity")) or
+                recovered and (eid == climate or
                                climate in (owners.get(eid), visible_owners.get(eid)))
             ):
                 self.hass.async_create_task(self.apply(climate))
@@ -254,38 +245,13 @@ class Controller:
         active = bool(day.block) if day else schedule.state == "on"
         attrs = dict(day.data if day else schedule.attributes) if active else {}
         if vacation:
-            attrs = {"ms_profile": profile.get("vacation_profile"),
-                     "ms_priority": profile.get("vacation_priority") or attrs.get("ms_priority")}
+            attrs = {"ms_profile": profile.get("vacation_profile")}
         elif holiday and (alternate or not holiday_helper):
             if (active or not (alternate or day)) and (preset_id := profile.get("holiday_profile")):
                 attrs.pop("ms_temperature", None)
                 attrs["ms_profile"] = preset_id
-            if priority := profile.get("holiday_priority"):
-                attrs["ms_priority"] = priority
         preset = self.entry.options.get("presets", {}).get(attrs.get("ms_profile"))
         return active, attrs, preset, day
-
-    async def sync_selectors(self):
-        # Shared helpers can express one value only. Leave conflicts untouched.
-        if not any(p.get("selector") for p in self.entry.options.get("presets", {}).values()):
-            return
-        async with self.selector_lock:
-            desired = {}
-            for climate, profile in self.profiles.items():
-                current = self.effective(climate, profile)
-                preset = current and current[2]
-                if preset and (eid := preset.get("selector")):
-                    desired.setdefault(eid, set()).add(preset["name"])
-            for eid, names in desired.items():
-                target = self.hass.states.get(eid)
-                if not self.active or len(names) != 1 or not target or target.state in MISSING:
-                    continue
-                value = next(iter(names))
-                if value != target.state and value in target.attributes.get("options", []):
-                    try:
-                        await self.hass.services.async_call("input_select", "select_option", {"entity_id": eid, "option": value}, blocking=True)
-                    except (HomeAssistantError, ValueError, TypeError) as exc:
-                        LOG.warning("Profil für %s: %s", eid, exc)
 
     async def apply_temperature(self, climate, profile, active, attrs, preset):
         default = preset["temperature"] if preset else profile["comfort"] if active else profile["eco"]
@@ -300,7 +266,7 @@ class Controller:
                 except (HomeAssistantError, ValueError, TypeError, KeyError) as exc:
                     LOG.warning("Temperatur für %s: %s", entity_id, exc)
 
-    async def apply(self, climate, source="", *, priority_only=False):
+    async def apply(self, climate, source=""):
         async with self.lock:
             profile = self.profiles.get(climate)
             if not self.active or not profile:
@@ -308,30 +274,15 @@ class Controller:
             if source.startswith("schedule.") and not self.follows_schedule_event(profile, source):
                 return
             current = self.effective(climate, profile)
-            if not priority_only:
-                day = current[3] if current else None
-                previous = self._holiday_days.get(climate)
-                self.update_holiday_timer(climate, day)
-                if source.startswith("schedule.") and day and day.same_block(previous):
-                    return
-                await self.sync_selectors()
+            day = current[3] if current else None
+            previous = self._holiday_days.get(climate)
+            self.update_holiday_timer(climate, day)
+            if source.startswith("schedule.") and day and day.same_block(previous):
+                return
             if not current:
                 return
             active, attrs, preset, _day = current
-            if not priority_only:
-                await self.apply_temperature(climate, profile, active, attrs, preset)
-            option = attrs.get("ms_priority")
-            eid = profile.get("priority_entity")
-            target = self.hass.states.get(eid) if eid else None
-            if target and target.state not in MISSING:
-                try:
-                    if option not in target.attributes.get("options", []):
-                        option = profile["priority"]
-                    value = priority_value(target, option)
-                    if target.state != value:
-                        await self.hass.services.async_call("input_select", "select_option", {"entity_id":eid, "option":value}, blocking=True)
-                except (HomeAssistantError, KeyError, ValueError, TypeError) as exc:
-                    LOG.warning("Priorität für %s: %s", eid, exc)
+            await self.apply_temperature(climate, profile, active, attrs, preset)
 
 
 @ws.websocket_command({vol.Required("type"): DOMAIN + "/profiles"})
@@ -348,17 +299,14 @@ def profiles(hass, connection, msg):
     vol.Required("previous"): vol.Any(None, dict),
     vol.Required("profile"): vol.Any(None, {
         vol.Required("helper"): str, vol.Required("comfort"): vol.Coerce(float),
-        vol.Required("eco"): vol.Coerce(float), vol.Optional("priority_entity"): cv.entity_id,
-        vol.Optional("priority"): vol.Any(str, int, float),
+        vol.Required("eco"): vol.Coerce(float),
         vol.Optional("holiday"): cv.entity_id,
         vol.Optional("holiday_inverted"): bool,
         vol.Optional("holiday_helper"): str,
         vol.Optional("holiday_weekday"): vol.In(WEEKDAYS),
         vol.Optional("holiday_profile"): str,
-        vol.Optional("holiday_priority"): str,
         vol.Optional("vacation"): cv.entity_id,
         vol.Optional("vacation_profile"): str,
-        vol.Optional("vacation_priority"): str,
         vol.Optional("category"): str,
     }),
 })
@@ -388,17 +336,6 @@ async def configure(hass, connection, msg):
             schedule = hass.states.get(helper) if helper else None
             if not schedule or not schedule.attributes.get("editable"):
                 raise ValueError("Editierbarer Zeitplanhelfer erforderlich")
-            if "priority_entity" in p:
-                if any(v.get("selector") == p["priority_entity"] for v in ctl.entry.options.get("presets", {}).values()):
-                    raise ValueError("Der Helfer ist bereits mit Temperaturprofilen verknüpft.")
-                target = hass.states.get(p["priority_entity"])
-                if not target:
-                    raise ValueError("Prioritätsentität fehlt")
-                p["priority"] = priority_value(target, p.get("priority"))
-                if "holiday_priority" in p:
-                    priority_value(target, p["holiday_priority"])
-            elif "holiday_priority" in p:
-                raise ValueError("Prioritätsentität fehlt")
             holiday_helper = p.get("holiday_helper")
             if p.get("holiday_weekday") and not p.get("holiday"):
                 raise ValueError("Feiertagssensor für die Wochentagswahl erforderlich")
@@ -416,11 +353,8 @@ async def configure(hass, connection, msg):
     ctl.update_targets()
     if p is None:
         ctl.update_holiday_timer(climate, None)
-        await ctl.sync_selectors()
     else:
-        previous = msg["previous"] or {}
-        changed = {key for key in p.keys() | previous.keys() if p.get(key) != previous.get(key)}
-        await ctl.apply(climate, priority_only=bool(changed) and changed <= PRIORITY_FIELDS)
+        await ctl.apply(climate)
     connection.send_result(msg["id"])
 
 
@@ -442,7 +376,7 @@ async def settings(hass, connection, msg):
             proposed = msg["presets"]
             names = set()
             for key, item in proposed.items():
-                if not isinstance(item, dict) or set(item) - {"name", "temperature", "selector"}:
+                if not isinstance(item, dict) or set(item) - {"name", "temperature"}:
                     raise ValueError
                 if not isinstance(item["name"], str) or not item["name"].strip() or not isfinite(float(item["temperature"])):
                     raise ValueError
@@ -450,16 +384,6 @@ async def settings(hass, connection, msg):
                     raise ValueError
                 item["temperature"] = float(item["temperature"])
                 names.add(item["name"])
-                if "selector" in item:
-                    eid = item["selector"]
-                    old = presets.get(key, {})
-                    if not isinstance(eid, str) or not eid.startswith("input_select.") or any(p.get("priority_entity") == eid for p in ctl.profiles.values()):
-                        raise ValueError
-                    if old.get("selector") != eid or old.get("name") != item["name"]:
-                        state = hass.states.get(eid)
-                        if not state or state.state in MISSING or item["name"] not in state.attributes.get("options", []):
-                            connection.send_error(msg["id"], "invalid", "Der Profilhelfer fehlt oder die Option stimmt nicht mit dem Profilnamen überein.")
-                            return
             for profile in ctl.profiles.values():
                 for field in ("vacation_profile", "holiday_profile"):
                     if field in profile and profile[field] not in proposed:
@@ -522,6 +446,20 @@ async def async_setup(hass, config):
 
 
 async def async_setup_entry(hass, entry):
+    # Upgrade stored assignments before starting listeners or restoring setpoints.
+    # Native schedules and external helpers belong to Home Assistant.
+    options = dict(entry.options)
+    for section, obsolete in (
+        ("profiles", {"priority_entity", "priority", "holiday_priority", "vacation_priority"}),
+        ("presets", {"selector"}),
+    ):
+        if section in options:
+            options[section] = {
+                key: {k: v for k, v in item.items() if k not in obsolete}
+                for key, item in options[section].items()
+            }
+    if options != entry.options:
+        hass.config_entries.async_update_entry(entry, options=options)
     if "presets" not in entry.options:
         values = {"comfort": ("Komfort", 22), "eco": ("Eco", 18), "night": ("Nacht", 19),
                   "away": ("Abwesend", 16), "frost": ("Frostschutz", 7)}

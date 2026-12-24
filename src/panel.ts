@@ -2,7 +2,7 @@ import { LitElement, html, nothing } from "lit";
 import type { Hass, HeatingTarget, State } from "./native";
 import { area } from "./area";
 import "./editor";
-import { Help, helpText, priorityExample, priorityHelp, profileExample, profileHelp, type HelpKey } from "./help";
+import { Help, helpText, type HelpKey } from "./help";
 import { adjustTemperature, formatTemperature, readTemperature } from "./temperature";
 import {
   days,
@@ -26,16 +26,7 @@ const labels = {
     rename: "Umbenennen",
     remove: "Löschen",
     save: "Speichern",
-    priority: "Priorität",
-    prioritySource: "Prioritätenliste",
-    choosePriority: "Priorität auswählen",
-    addPriority: "Priorität anlegen",
-    newOption: "Neue Option",
-    firstOption: "Erste Option der Liste",
     name: "Name",
-    managedInYaml: "Diese Prioritätenliste wird in der Home-Assistant-Konfiguration verwaltet. Öffne die Hilfe für ein Beispiel.",
-    duplicateOption: "Diese Priorität ist bereits in der Liste vorhanden.",
-    missingOption: "Gib eine Priorität ein.",
     missingName: "Gib einen Namen ein.",
     week: "Woche",
     temperatureProfile: "Temperaturprofil",
@@ -43,11 +34,8 @@ const labels = {
     customTemperature: "Temperatur überschreiben",
     roomComfort: "Komfort je Raum",
     fromRoom: "Je Raum",
-    noPriority: "Für eine eigene Priorität lege unter Profile eine Prioritätenliste an oder prüfe die Zuordnungen dieses Zeitplans.",
     notAvailable: "nicht verfügbar",
     addPreset: "Profil anlegen",
-    inherit: "Wie im Raum",
-    vacationInherit: "Wie im Zeitplan",
     vacation: "Urlaub",
     holiday: "Feiertag",
     holidaySensor: "Feiertagssensor",
@@ -55,7 +43,6 @@ const labels = {
     holidayWeekday: "Wochentag am Feiertag",
     holidayCalendarDay: "Aktueller Wochentag",
     holidayProfile: "Feiertagsprofil",
-    holidayPriority: "Feiertagspriorität",
     holidayNormal: "Normalen Zeitplan verwenden",
     holidayBlockValues: "Werte des gewählten Zeitplans",
     holidayInactive: "Wähle einen Feiertagssensor, um die Feiertagsregel einzurichten.",
@@ -77,22 +64,6 @@ const labels = {
     noHeatingTargets: "Keine Heizgruppen oder physikalischen Thermostate verfügbar.",
     settings: "Einstellungen",
     comfort: "Komfort",
-    linkProfiles: "Profile verknüpfen",
-    profileHelper: "Profilhelfer",
-    chooseProfileHelper: "Profilhelfer auswählen",
-    noProfileHelpers: "Keine Profilhelfer gefunden.",
-    unavailableLink: (profile: string, helper: string) => `Zuordnung prüfen · ${profile} fehlt in ${helper} oder der Helfer ist nicht verfügbar.`,
-    helperInUse: "Dieser Helfer steuert bereits eine Raumpriorität. Wähle einen anderen Helfer.",
-    noOptions: "Keine verfügbaren Optionen. Prüfe den Helfer in Home Assistant.",
-    duplicateOptions: "Doppelte Optionen im Helfer.",
-    optionMissing: "Option fehlt",
-    switchHelper: (helper: string) => `Wechsel von ${helper}`,
-    missingOptions: (options: string) => `Fehlende Optionen · ${options}. Groß- und Kleinschreibung beachten.`,
-    allProfilesMatch: "Alle Profilnamen stimmen überein.",
-    extraOptions: "Optionen ohne Profil",
-    clearLinks: "Auswahl aufheben",
-    saveLinks: "Zuordnung speichern",
-    selectProfiles: "Wähle einen vorhandenen Helfer und markiere die passenden Profile.",
     temperatureProfiles: "Temperaturprofile",
     devicesWithoutRoom: "Geräte ohne Raum",
     chooseRoom: "Raum wählen",
@@ -125,11 +96,9 @@ const labels = {
     selectDays: "Zieltage auswählen",
     profileInUse: "Profil noch in Verwendung",
     invalidProfileName: "Profilname fehlt oder ist bereits vorhanden.",
-    newOptionMissing: "Neue Option fehlt. Ergänze sie zuerst oder löse die Zuordnung.",
     alreadyAssignedArea: "Das Gerät hat bereits einen Bereich.",
     deviceChanged: "Gerät geändert. Bitte neu öffnen.",
     targetChanged: "Gerätezuordnung geändert. Bitte neu laden.",
-    helperLinkedToProfiles: "Dieser Helfer ist bereits mit Temperaturprofilen verknüpft.",
     selectTemperatureProfile: "Temperaturprofil auswählen",
     temperatureOutOfRange: "Temperatur außerhalb der Gerätegrenzen",
   },
@@ -142,16 +111,7 @@ const labels = {
     rename: "Rename",
     remove: "Delete",
     save: "Save",
-    priority: "Priority",
-    prioritySource: "Priority list",
-    choosePriority: "Select priority",
-    addPriority: "Add priority",
-    newOption: "New option",
-    firstOption: "First option in the list",
     name: "Name",
-    managedInYaml: "This priority list is managed in the Home Assistant configuration. Open Help for an example.",
-    duplicateOption: "This priority is already in the list.",
-    missingOption: "Enter a priority.",
     missingName: "Enter a name.",
     week: "Week",
     temperatureProfile: "Temperature profile",
@@ -159,11 +119,8 @@ const labels = {
     customTemperature: "Override temperature",
     roomComfort: "Room comfort temperature",
     fromRoom: "Per room",
-    noPriority: "To set a priority, add a priority list under Profiles or check the assignments for this schedule.",
     notAvailable: "unavailable",
     addPreset: "Add profile",
-    inherit: "Room default",
-    vacationInherit: "Use scheduled priority",
     vacation: "Vacation",
     holiday: "Holiday",
     holidaySensor: "Holiday sensor",
@@ -171,7 +128,6 @@ const labels = {
     holidayWeekday: "Weekday to use on holidays",
     holidayCalendarDay: "Current weekday",
     holidayProfile: "Holiday temperature profile",
-    holidayPriority: "Holiday priority",
     holidayNormal: "Use the regular schedule",
     holidayBlockValues: "Use the selected schedule’s values",
     holidayInactive: "Choose a sensor to set up the holiday rule.",
@@ -193,22 +149,6 @@ const labels = {
     noHeatingTargets: "No heating groups or physical thermostats are available.",
     settings: "Settings",
     comfort: "Comfort",
-    linkProfiles: "Link profiles",
-    profileHelper: "Profile helper",
-    chooseProfileHelper: "Select a profile helper",
-    noProfileHelpers: "No profile helpers found.",
-    unavailableLink: (profile: string, helper: string) => `Check assignment · ${profile} is missing from ${helper} or the helper is unavailable.`,
-    helperInUse: "This helper already controls a room priority. Select another helper.",
-    noOptions: "No options are available. Check the helper in Home Assistant.",
-    duplicateOptions: "The helper contains duplicate options.",
-    optionMissing: "Option missing",
-    switchHelper: (helper: string) => `Switch from ${helper}`,
-    missingOptions: (options: string) => `Missing options · ${options}. Capitalization must match.`,
-    allProfilesMatch: "All profile names match.",
-    extraOptions: "Options without a profile",
-    clearLinks: "Clear selection",
-    saveLinks: "Save assignment",
-    selectProfiles: "Select an existing helper and check the matching profiles.",
     temperatureProfiles: "Temperature profiles",
     devicesWithoutRoom: "Devices without a room",
     chooseRoom: "Select a room",
@@ -241,11 +181,9 @@ const labels = {
     selectDays: "Select the days to copy to",
     profileInUse: "The profile is still in use",
     invalidProfileName: "Enter a unique profile name.",
-    newOptionMissing: "The new option is missing. Add it first or unlink the assignment.",
     alreadyAssignedArea: "The device already has an area.",
     deviceChanged: "The device has changed. Reopen this dialog.",
     targetChanged: "The device assignment has changed. Reload and try again.",
-    helperLinkedToProfiles: "This helper is already linked to temperature profiles.",
     selectTemperatureProfile: "Select a temperature profile",
     temperatureOutOfRange: "Temperature outside device limits",
   },
@@ -262,8 +200,6 @@ class Schedule extends LitElement {
     mode: { state: true },
     error: { state: true },
     busy: { state: true },
-    selector: { state: true },
-    pending: { state: true },
     draft: { state: true },
   };
   declare hass: Hass;
@@ -271,8 +207,6 @@ class Schedule extends LitElement {
   declare mode: string;
   declare error: string;
   declare busy: boolean;
-  declare selector: string;
-  declare pending: string[];
   declare draft: Data | null;
   plans: Data[] = [];
   rooms: Data = {};
@@ -295,8 +229,6 @@ class Schedule extends LitElement {
     super();
     this.active = "";
     this.mode = "dashboard";
-    this.selector = "";
-    this.pending = [];
     this.error = "";
     this.busy = false;
     this.draft = null;
@@ -355,9 +287,7 @@ class Schedule extends LitElement {
     const key = kind ? helpKeys[kind] : this.mode === "week" ? "week" : this.mode === "profiles" ? "profiles" : "rooms";
     return html`<section class="help-content" id=${section} aria-label=${this.t.help}
       ?hidden=${!this.help?.enabled || Boolean(kind) !== Boolean(this.draft)}>
-      <p>${this.tip(kind === "priority" ? "addPriority" : key || "help")}</p>
-      ${kind === "priority" ? html`<pre>${priorityExample}</pre><ul>${priorityHelp[this.language].map((line) => html`<li>${line}</li>`)}</ul>` : nothing}
-      ${!kind && this.mode === "profiles" ? html`<pre>${profileExample}</pre><ul>${profileHelp[this.language].map((line) => html`<li>${line}</li>`)}</ul>` : nothing}
+      <p>${this.tip(key || "help")}</p>
       <p>${this.tip("helpControls")}</p>
     </section>`;
   }
@@ -493,7 +423,6 @@ class Schedule extends LitElement {
     this.targets = settings.targets;
     this.presets = settings.presets;
     if (this.holidayRevision === holidayRevision) this.holidayDays = settings.holiday_days ?? {};
-    this.pick(this.selector);
     this.categories = categories;
     if (!this.plan) this.active = plans[0]?.id || "";
     this.requestUpdate();
@@ -511,7 +440,7 @@ class Schedule extends LitElement {
   field(key: string, label: string, type = "text", placeholder = "") {
     const d = this.draft!;
     if (type === "number") return this.temperatureField(key, label);
-    const hint = this.tip(key === "value" ? "value" : "name");
+    const hint = this.tip("name");
     return html`<label
       >${label}<input
         type=${type}
@@ -569,11 +498,6 @@ class Schedule extends LitElement {
         .value=${String(d[key] ?? "")}
         @change=${(e: any) => {
           d[key] = e.target.value;
-          if (key === "priority_entity") {
-            d.priority = "";
-            d.vacation_priority = "";
-            d.holiday_priority = "";
-          }
           this.requestUpdate();
         }}
       >
@@ -583,137 +507,16 @@ class Schedule extends LitElement {
       </select></label
     >`;
   }
-  pick(id: string) {
-    this.selector = id;
-    this.pending = Object.keys(this.presets).filter(
-      (k) => id && this.presets[k].selector === id,
-    );
-  }
-  get selects() {
-    return Object.keys(this.hass.states)
-      .filter((k) => k.startsWith("input_select."))
-      .sort();
-  }
-  helperName(id: string) {
-    return this.hass.states[id]?.attributes.friendly_name || id.split(".")[1].replaceAll("_", " ");
-  }
-  options(id: string): string[] {
-    const state = this.hass.states[id],
-      opts = state?.attributes.options;
-    return state &&
-      !["unknown", "unavailable"].includes(state.state) &&
-      Array.isArray(opts)
-      ? opts.filter((x) => typeof x === "string")
-      : [];
-  }
-  async link() {
-    const next = structuredClone(this.presets);
-    for (const [key, p] of Object.entries(next)) {
-      if (this.pending.includes(key)) {
-        if (
-          !this.options(this.selector).includes(p.name) &&
-          p.selector !== this.selector
-        )
-          throw Error(`${this.t.optionMissing} · ${p.name}`);
-        p.selector = this.selector;
-      } else if (p.selector === this.selector) delete p.selector;
-    }
-    await this.ws("modern_schedule/settings", {
-      presets: next,
-      previous: this.presets,
-    });
-  }
   profileView() {
     const t = this.t;
-    const id = this.selector,
-      opts = this.options(id),
-      entries = Object.entries(this.presets);
-    const ids = [
-      ...new Set([
-        ...this.selects,
-        ...entries.map(([, p]) => p.selector).filter(Boolean),
-      ]),
-    ];
-    const missing = entries
-      .filter(([, p]) => !opts.includes(p.name))
-      .map(([, p]) => p.name);
-    const extra = opts.filter((v) => !entries.some(([, p]) => p.name === v));
-    const taken = Object.values(this.rooms).some(
-      (p) => p.priority_entity === id,
-    );
-    const invalid = entries.filter(
-      ([, p]) => p.selector && !this.options(p.selector).includes(p.name),
-    );
+    const entries = Object.entries(this.presets);
     return html`<div class="actions">
         ${this.button("addPreset", this.t.addPreset, () => this.show("preset", { name: "", temperature: this.unit === "°F" ? 70 : 21 }))}
-        ${this.button("addPriority", this.t.addPriority, () => this.show("priority", { name: "", eid: "", value: "" }))}
       </div>
-      <section class="week links">
-        <div class="title">
-          <h2>${t.linkProfiles}</h2>
-        </div>
-        <label
-          >${t.profileHelper}<select
-            class="selector" aria-label=${t.profileHelper} data-help=${this.tip("selector")} aria-description=${this.tip("selector")}
-            @change=${(e: any) => this.pick(e.target.value)}
-          >
-            ${opt("", t.chooseProfileHelper, id)}${ids.map((k) => opt(k, this.helperName(k) + (this.hass.states[k] ? "" : " · " + t.missing), id))}
-          </select></label
-        >
-        ${!ids.length ? html`<p>${t.noProfileHelpers}</p>` : nothing}
-        ${invalid.map(([, p]) => html`<p role="alert">${t.unavailableLink(p.name, this.helperName(p.selector))}</p>`)}
-        ${
-          id
-            ? html`
-                ${taken ? html`<p role="alert">${t.helperInUse}</p>` : nothing}
-                ${!opts.length ? html`<p role="alert">${t.noOptions}</p>` : nothing}
-                ${new Set(opts).size !== opts.length ? html`<p role="alert">${t.duplicateOptions}</p>` : nothing}
-                <div class="choices">
-                  ${entries.map(([key, p]) => {
-                    const match = opts.includes(p.name),
-                      selected = this.pending.includes(key);
-                    return html`<label class="check"
-                      ><input
-                        type="checkbox"
-                        value=${key}
-                        data-help=${this.tip("link")} aria-description=${this.tip("link")} .checked=${selected}
-                        ?disabled=${!selected && (taken || !match)}
-                        @change=${(e: any) => (this.pending = e.target.checked ? [...this.pending, key] : this.pending.filter((k) => k !== key))}
-                      />
-                      <span
-                        >${p.name}${!match ? html`<small>${t.optionMissing}</small>` : nothing}${match && p.selector && p.selector !== id ? html`<small>${t.switchHelper(this.helperName(p.selector))}</small>` : nothing}</span
-                      ></label
-                    >`;
-                  })}
-                </div>
-                <div role="status">
-                  ${missing.length ? html`<p>${t.missingOptions(missing.join(", "))}</p>` : html`<p>${t.allProfilesMatch}</p>`}
-                  ${extra.length ? html`<p>${t.extraOptions} · ${extra.join(", ")}</p>` : nothing}
-                </div>
-                <div class="actions">
-                  ${this.button("clearLinks", t.clearLinks, () => (this.pending = []))}
-                  <button
-                    class="primary"
-                    data-help=${this.tip("saveLinks")} aria-description=${this.tip("saveLinks")} @click=${() => this.run(() => this.link())}
-                  >
-                    ${t.saveLinks}
-                  </button>
-                </div>
-              `
-            : html`<p>${t.selectProfiles}</p>`
-        }
-      </section>
       <h2>${t.temperatureProfiles}</h2>
       <div class="rooms">
-        ${entries.map(([key, v]) => html`<button data-help=${this.tip("editPreset")} aria-description=${this.tip("editPreset")} @click=${() => this.show("preset", { key, ...v })}>${v.name} · ${this.format(v.temperature)} ${this.unit}${v.selector ? html`<small class="device-id">${this.helperName(v.selector)}</small>` : nothing}</button>`)}
+        ${entries.map(([key, v]) => html`<button data-help=${this.tip("editPreset")} aria-description=${this.tip("editPreset")} @click=${() => this.show("preset", { key, ...v })}>${v.name} · ${this.format(v.temperature)} ${this.unit}</button>`)}
       </div>`;
-  }
-  priority(id: string): [string, string][] {
-    return this.options(id).map((v: string) => [v, v] as [string, string]);
-  }
-  prioritySources(): [string, string][] {
-    const linked = new Set(Object.values(this.presets).map((profile) => profile.selector));
-    return this.selects.filter((id) => !linked.has(id) && this.priority(id).length).map((id) => [id, this.helperName(id)]);
   }
   validHolidaySchedule(id: string) {
     const state = this.hass.states[this.entities[id]];
@@ -790,12 +593,10 @@ class Schedule extends LitElement {
                 context = this.scheduleContext(id),
                 plan = this.plans.find((x) => x.id === (context.id || (oldPlans.length === 1 ? oldPlans[0] : undefined))),
                 next = (context.day ?? this.hass.states[this.entities[plan?.id || ""]])?.attributes.next_event;
-              const options = this.priority(p?.priority_entity);
               const warnings = p ? this.holidayWarnings(p) : [];
               const missing = [
                 ...this.controls(id),
                 p?.vacation,
-                p?.priority_entity,
               ].filter(
                 (e) =>
                   e &&
@@ -834,19 +635,6 @@ class Schedule extends LitElement {
                 ${shown.length > 1 ? this.settingsButton(id) : nothing}
                 </div>
                 ${warnings.map((warning) => html`<p class="schedule-warning" role="status">${warning}</p>`)}
-                ${
-                  options.length
-                    ? html`<label
-                        >${this.t.priority}<select
-                          aria-label=${this.t.priority}
-                          data-help=${this.tip("priority")} aria-description=${this.tip("priority")}
-                          @change=${(e: any) => this.run(() => this.configure(id, { ...p, priority: e.target.value }))}
-                        >
-                          ${options.map(([v]: string[]) => opt(v, v, p.priority))}
-                        </select></label
-                      >`
-                    : nothing
-                }
               </div>`;
             })}
           </article>`;
@@ -926,9 +714,19 @@ class Schedule extends LitElement {
       throw Error(this.t.scheduleChanged);
     return current;
   }
+  // Clean legacy metadata only on explicit writes. Keep other integrations' data.
+  schedulePayload(plan: Data) {
+    const payload = structuredClone(plan);
+    for (const day of days) {
+      for (const block of payload[day] ?? []) {
+        if (block.data) delete block.data.ms_priority;
+      }
+    }
+    return payload;
+  }
   async updatePlan(plan: Data, patch: Data) {
     const { id, ...current } = await this.fresh(plan);
-    await this.ws("schedule/update", { ...current, ...patch, schedule_id: id });
+    await this.ws("schedule/update", this.schedulePayload({ ...current, ...patch, schedule_id: id }));
   }
   async save() {
     const t = this.t;
@@ -940,7 +738,7 @@ class Schedule extends LitElement {
       if (d.kind === "rename") return this.updatePlan(plan, { name });
       const { id, ...source } =
         d.kind === "copy" ? await this.fresh(plan) : empty();
-      this.active = (await this.ws("schedule/create", { ...source, name })).id;
+      this.active = (await this.ws("schedule/create", this.schedulePayload({ ...source, name }))).id;
       this.mode = "week";
       return;
     }
@@ -983,12 +781,6 @@ class Schedule extends LitElement {
           Object.entries(next).some(([k, p]) => k !== d.key && p.name === name)
         )
           throw Error(t.invalidProfileName);
-        if (
-          d.selector &&
-          name !== next[d.key]?.name &&
-          !this.options(d.selector).includes(name)
-        )
-          throw Error(t.newOptionMissing);
         const key = d.key || Array.from(crypto.getRandomValues(new Uint32Array(4)),
           (word) => word.toString(16).padStart(8, "0")).join("");
         next[key] = {
@@ -1002,35 +794,6 @@ class Schedule extends LitElement {
         previous: this.presets,
       });
       this.mode = "profiles";
-      return;
-    }
-    if (d.kind === "priority") {
-      const value = d.value.trim();
-      if (!value) throw Error(this.t.missingOption);
-      if (!d.eid) {
-        const name = d.name.trim();
-        if (!name) throw Error(this.t.missingName);
-        await this.ws("input_select/create", {
-          name,
-          options: [value],
-        });
-        return;
-      }
-      const registry = await this.ws("config/entity_registry/get", {
-        entity_id: d.eid,
-      }).catch(() => null);
-      if (!registry) throw Error(this.t.managedInYaml);
-      const item = (await this.ws("input_select/list")).find(
-        (x: Data) => x.id === registry.unique_id,
-      );
-      if (!item) throw Error(this.t.managedInYaml);
-      if (item.options.includes(value)) throw Error(this.t.duplicateOption);
-      const { id, ...data } = item;
-      await this.ws("input_select/update", {
-        ...data,
-        input_select_id: id,
-        options: [...item.options, value],
-      });
       return;
     }
     if (d.kind === "area") {
@@ -1061,26 +824,18 @@ class Schedule extends LitElement {
         eco: readTemperature(d.eco),
         category: d.category.trim() || "Modern-Schedule",
       };
-      if (this.priority(d.priority_entity).length) {
-        if(Object.values(this.presets).some(x=>x.selector===d.priority_entity))throw Error(t.helperLinkedToProfiles);
-        p.priority_entity = d.priority_entity;
-        p.priority = d.priority || this.priority(d.priority_entity)[0][0];
-      }
       if (d.holiday) {
         p.holiday = d.holiday;
         if (d.holiday_inverted) p.holiday_inverted = true;
         if (d.holiday_helper) p.holiday_helper = d.holiday_helper;
         if (d.holiday_weekday) p.holiday_weekday = d.holiday_weekday;
         if (this.presets[d.holiday_profile]) p.holiday_profile = d.holiday_profile;
-        if (p.priority_entity && d.holiday_priority) p.holiday_priority = d.holiday_priority;
       }
       if (d.vacation && this.hass.states[d.vacation]) {
         if (!this.presets[d.vacation_profile]) throw Error(t.selectTemperatureProfile);
         p.vacation = d.vacation;
         p.vacation_profile = d.vacation_profile;
       }
-      if (p.vacation && p.priority_entity && d.vacation_priority)
-        p.vacation_priority = d.vacation_priority;
       await this.replaceThermostat(d,p);
       this.active = p.helper;
       return;
@@ -1102,20 +857,11 @@ class Schedule extends LitElement {
         if (value < min || value > max) throw Error(t.temperatureOutOfRange);
         data.ms_temperature = value;
       } else delete data.ms_temperature;
-      if (d.priority) data.ms_priority = d.priority;
-      else delete data.ms_priority;
       const b = { from: d.from, to: d.to, data };
       await this.updatePlan(plan, {
         [d.day]: changeDay(blocks, d.index, b),
       });
     }
-  }
-  sharedPriorities() {
-    const opts = this.planProfiles(this.active)
-      .map(([, p]) => this.priority(p.priority_entity))
-      .filter((v) => v.length);
-    if (!opts.length) return [...new Map(this.prioritySources().flatMap(([id]) => this.priority(id)))];
-    return opts[0].filter(([v]: string[]) => opts.every((list) => list.some(([x]: string[]) => x === v)));
   }
   inheritedTemperature(profile: string, planId: string): number | undefined {
     if (profile) return this.presets[profile]?.temperature;
@@ -1135,7 +881,6 @@ class Schedule extends LitElement {
       profile: data.ms_profile || "",
       customTemperature: data.ms_temperature != null,
       temperature: data.ms_temperature,
-      priority: data.ms_priority || "",
     });
   }
   dialogBody(d: Data) {
@@ -1177,8 +922,6 @@ class Schedule extends LitElement {
           <div class="pair">
             ${this.field("comfort", t.comfort + " · " + this.unit, "number")}${this.field("eco", "Eco · " + this.unit, "number")}
           </div>
-          ${this.prioritySources().length ? this.select("priority_entity", t.prioritySource, this.prioritySources(), t.none) : nothing}
-          ${this.priority(d.priority_entity).length ? this.select("priority", t.priority, this.priority(d.priority_entity), t.firstOption) : nothing}
           <fieldset class="holiday-settings">
             <legend>${t.holiday}</legend>
             ${this.select("holiday", t.holidaySensor, sensors(/^binary_sensor\./), t.none, `${d.holiday} · ${t.missing}`)}
@@ -1190,14 +933,12 @@ class Schedule extends LitElement {
               ${this.select("holiday_helper", t.holidaySchedule, this.holidaySchedules(), t.holidayNormal, t.missing)}
               ${this.select("holiday_weekday", t.holidayWeekday, dayOptions, t.holidayCalendarDay)}
               ${presets.length ? this.select("holiday_profile", t.holidayProfile, presets, t.holidayBlockValues) : nothing}
-              ${this.priority(d.priority_entity).length ? this.select("holiday_priority", t.holidayPriority, this.priority(d.priority_entity), t.holidayBlockValues) : nothing}
               ${this.holidayWarnings(d).map((warning) => html`<p class="schedule-warning" role="status">${warning}</p>`)}
             ` : html`<p>${t.holidayInactive}</p>`}
           </fieldset>
           ${sensors(/^(input_boolean|binary_sensor)\./).length ? html`
             ${this.select("vacation", t.vacation, sensors(/^(input_boolean|binary_sensor)\./), t.none)}
             ${d.vacation ? this.select("vacation_profile", t.profile, presets, t.selectProfile) : nothing}` : nothing}
-          ${d.vacation && this.priority(d.priority_entity).length ? this.select("vacation_priority", t.vacation + " · " + t.priority, this.priority(d.priority_entity), t.vacationInherit) : nothing}
           <label
             >${t.automationCategory}<input
               list="categories"
@@ -1232,10 +973,6 @@ class Schedule extends LitElement {
             )
             .map((v) => [v, v.slice(0, 5)] as [string, string]);
         };
-        const priorities = this.sharedPriorities();
-        if (d.priority && !priorities.some(([value]) => value === d.priority)) {
-          priorities.push([d.priority, `${d.priority} (${t.notAvailable})`]);
-        }
         if (d.profile && !presets.some(([value]) => value === d.profile)) {
           presets.push([d.profile, `(${t.notAvailable})`]);
         }
@@ -1256,8 +993,6 @@ class Schedule extends LitElement {
             : html`<label>${temperatureLabel}<input type="text" readonly
                 data-help=${this.tip("inheritedTemperature")} aria-description=${this.tip("inheritedTemperature")}
                 .value=${inherited == null ? t.fromRoom : this.format(inherited)} /></label>`}
-          ${this.select("priority", t.priority, priorities, t.inherit)}
-          ${!priorities.length ? html`<p>${t.noPriority}</p>` : nothing}
           ${
             d.index >= 0
               ? this.button("removeBlock", t.remove, () => {
@@ -1280,8 +1015,6 @@ class Schedule extends LitElement {
           </div>
           ${dayOptions.map(([k, name]) => html`<label class="check"><input type="checkbox" data-help=${this.tip("day")} aria-description=${this.tip("day")} .checked=${d.targets.includes(k)} @change=${(e: any) => (d.targets = e.target.checked ? [...d.targets, k] : d.targets.filter((x: string) => x !== k))} />${name}</label>`)}
           <p>${t.replaceDays}</p>`;
-      case "priority":
-        return html`${this.select("eid", t.choosePriority, this.prioritySources(), t.addPriority)}${!d.eid ? this.field("name", t.name) : nothing}${this.field("value", t.newOption, "text", "Standard")}`;
       case "preset":
         return html`${this.field("name", t.name)}${this.field("temperature", t.temperature + " · " + this.unit, "number")}${
           d.key
@@ -1396,7 +1129,7 @@ class Schedule extends LitElement {
                   d = b.data || {},
                   temperature = d.ms_temperature != null ? this.format(d.ms_temperature) + " " + this.unit : "",
                   profile = this.presets[d.ms_profile]?.name ?? (temperature ? "" : t.comfort),
-                  text = [profile, temperature, d.ms_priority].filter(Boolean).join(" · ");
+                  text = [profile, temperature].filter(Boolean).join(" · ");
                 return html`<button
                   class="block"
                   type="button"
@@ -1433,7 +1166,6 @@ class Schedule extends LitElement {
             block: this.weekdayLabel(d.day),
             days: t.copyDays,
             preset: t.temperatureProfile,
-            priority: t.addPriority,
             new: t.new,
             copy: t.copy,
             rename: t.rename,

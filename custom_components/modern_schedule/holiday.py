@@ -74,5 +74,7 @@ def project_day(hass, entity_id, weekday):
         if end != time.max:
             edges.add(end)
         if start <= local and (local < end or end == time.max):
-            block, data = (start, end), period.get("data", {})
+            block = (start, end)
+            data = {key: value for key, value in period.get("data", {}).items()
+                    if key in ("ms_profile", "ms_temperature")}
     return HolidayDay(entity_id, weekday, block, data, _next_event(current, edges))
