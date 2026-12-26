@@ -1,8 +1,8 @@
-# Modern-Schedule 3.0.0
+# Modern-Schedule 3.0.1
 
 Modern-Schedule ist eine Heizungssteuerung von [SmartSphere](https://www.smart-sphere.eu/) für Home Assistant. Eine Lovelace-Karte verbindet die Raumübersicht mit der Wochenplanung. Die Integration führt die Temperaturwechsel auch bei geschlossenem Browser aus.
 
-**[Modern-Schedule v3.0.0 herunterladen](https://github.com/Letasil/Modern-Schedule/releases/download/v3.0.0/modern_schedule.zip)**
+**[Modern-Schedule v3.0.1 herunterladen](https://github.com/Letasil/Modern-Schedule/releases/download/v3.0.1/modern_schedule.zip)**
 
 ![Wochenplan mit Komfort- und Nachtblöcken](docs/week-dark.png)
 
@@ -20,7 +20,18 @@ Modern-Schedule ist eine Heizungssteuerung von [SmartSphere](https://www.smart-s
 
 ![Wochenplan im hellen Design](docs/week-light.png)
 
-## Update auf 3.0.0
+## Update auf 3.0.1
+
+### Übersicht und Raumansicht
+
+- Die Raumübersicht zeigt die Raumkarten ohne Zeitplanauswahl, Bearbeitungsschaltflächen und Zuordnungszeile.
+- Öffne eine Raumkarte, um den Zeitplan zu bearbeiten. Der Raumname steht neben **Modern-Schedule**. Über **Räume** wechselst du zurück zur Übersicht. Das zusätzliche Raum-Dropdown entfällt.
+- Die Zuordnung zeigt den Anzeigenamen des Thermostats oder der Heizgruppe aus Home Assistant. Die internen Entitäts-IDs bleiben erhalten.
+- Unter der Woche steht die eingestellte Eco-Temperatur des Raums. Bei unterschiedlichen Eco-Werten im selben Raum zeigt die Karte die Werte je Gerät an.
+
+Bestehende Profile und Zeitpläne bleiben unverändert. Nach dem Update Home Assistant neu starten, die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.1` aktualisieren und die Karte neu laden.
+
+## Umstieg auf 3.0
 
 ### Temperaturprofile pro Raum
 
@@ -35,20 +46,20 @@ Erstelle ein Home-Assistant-Backup für einen möglichen Rückwechsel. Prüfe bi
 
 Die Integration sichert die bisherigen Optionen einmalig unter `.storage/modern_schedule.pre_room.<Eintrags-ID>`. Sie kopiert globale Profile pro Raum und erhält abweichende Komfort-, Eco- und Blockwerte als zusätzliche Profile. Native Helfer bleiben erhalten. Die Konfiguration von 3.0 ist mit der alten Karte und der alten WebSocket-Schnittstelle inkompatibel.
 
-Nach dem Update Home Assistant neu starten, die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.0` ändern und alle offenen Karten neu laden.
+Nach dem Update Home Assistant neu starten, die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.1` ändern und alle offenen Karten neu laden.
 
 **Umstieg von 1.x**
 
 - Prioritäten und die Ausgabe von Profilnamen an `input_select` entfallen. Prüfe vor dem Update eigene Automationen, die bisher auf diese Änderungen reagiert haben. Sichere deine Konfiguration für einen eventuellen Rückwechsel.
 - Vorhandene Auswahlhelfer und ihre Werte bleiben erhalten. Modern-Schedule entfernt die alten Verknüpfungen beim Start. Temperaturen, Profile, Raumzuordnungen und native Zeitpläne bleiben erhalten.
 - Alte Blockdaten unter `ms_priority` haben keine Wirkung mehr. Beim Speichern oder Kopieren eines Plans entfernt die Karte dieses Feld aus dem geschriebenen Plan. Andere Zusatzdaten bleiben erhalten.
-- In HACS die Integration aktualisieren, Home Assistant neu starten und die vorhandene Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.0` ändern. Danach alle geöffneten Dashboards neu laden.
+- In HACS die Integration aktualisieren, Home Assistant neu starten und die vorhandene Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.1` ändern. Danach alle geöffneten Dashboards neu laden.
 
 ## Installation
 
 1. Den Inhalt des Release-Anhangs **modern_schedule.zip** in **custom_components/modern_schedule/** entpacken.
 2. Home Assistant neu starten. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Modern-Schedule** auswählen. Für die Bearbeitung ist ein Administratorkonto erforderlich.
-3. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/modern_schedule_assets/panel.js?v=3.0.0` als JavaScript-Modul hinzufügen. Die Ressourcenverwaltung setzt gegebenenfalls den erweiterten Benutzermodus voraus.
+3. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/modern_schedule_assets/panel.js?v=3.0.1` als JavaScript-Modul hinzufügen. Die Ressourcenverwaltung setzt gegebenenfalls den erweiterten Benutzermodus voraus.
 4. Eine manuelle Karte hinzufügen. Die gleiche Oberfläche ist auch über die Seitenleiste erreichbar.
 
 ```yaml
@@ -62,9 +73,9 @@ In HACS unter **Benutzerdefinierte Repositories** die Adresse `https://github.co
 
 ## Konfiguration und Beispiele
 
-Mit **Neu** einen nativen Home-Assistant-Zeitplan erstellen. Alternativ einen vorhandenen, in der Oberfläche editierbaren Helfer auswählen. YAML-Zeitpläne werden in YAML gepflegt. Modern-Schedule speichert die Zeitblöcke ausschließlich im Schedule-Helfer. Im oberen Menü kannst du Pläne kopieren, umbenennen und nach dem Lösen aller Zuordnungen löschen.
+Öffne in der Übersicht eine Raumkarte mit zugeordnetem Plan. Mit **Neu** einen nativen Home-Assistant-Zeitplan erstellen. Alternativ einen vorhandenen, in der Oberfläche editierbaren Helfer auswählen. YAML-Zeitpläne werden in YAML gepflegt. Modern-Schedule speichert die Zeitblöcke ausschließlich im Schedule-Helfer. Im oberen Menü kannst du Pläne kopieren, umbenennen und nach dem Lösen aller Zuordnungen löschen.
 
-Für jeden Bereich erscheint eine Raumkarte. Über das **Zahnrad** wählst du den steuernden Thermostat oder die Gruppe anhand von Name und ID. Ein Wechsel überträgt den Plan. Bereits aktive weitere Geräte bleiben auf der Karte sichtbar. **Weiteren Thermostat einrichten** lässt bestehende Zuordnungen bestehen. **Geräte ohne Raum** listet nicht zugeordnete Heizungen. Die Raumwahl ändert bei registrierten Geräten den Gerätebereich und damit auch den Bereich der Entitäten ohne eigene Zuordnung. Ohne Gerät wird die Entität zugeordnet. Vor dem Umstieg die konkurrierende RoomMind-Steuerung des betroffenen Thermostats deaktivieren.
+Für jeden Bereich erscheint eine Raumkarte. Über das **Zahnrad** wählst du den steuernden Thermostat oder die Gruppe anhand des Anzeigenamens. Ein Wechsel überträgt den Plan. Bereits aktive weitere Geräte bleiben auf der Karte sichtbar. **Weiteren Thermostat einrichten** lässt bestehende Zuordnungen bestehen. **Geräte ohne Raum** listet nicht zugeordnete Heizungen. Die Raumwahl ändert bei registrierten Geräten den Gerätebereich und damit auch den Bereich der Entitäten ohne eigene Zuordnung. Ohne Gerät wird die Entität zugeordnet. Vor dem Umstieg die konkurrierende RoomMind-Steuerung des betroffenen Thermostats deaktivieren.
 
 Unter **Räume → Zahnrad** für ein physikalisches Thermostat oder eine Heizgruppe einen Helfer auswählen. Die Auswahl **Neuen Helfer erstellen** erzeugt bei Bedarf einen Zeitplan. Mehrere unabhängige Heizgeräte können denselben Helfer verwenden. Sind mehrere Steuerziele in einem Raum sichtbar, hat jedes sein eigenes Zahnrad. Die Anzeige nutzt die Bereichszuordnung der Entität und ersatzweise die des Geräts. Heizgeräte benötigen einen einzelnen Sollwert und einen Heizmodus.
 
@@ -80,7 +91,7 @@ Die [Prüfmatrix](docs/testing.md) beschreibt die automatisierten Tests und ihre
 
 **Beispiel für einen gemeinsamen Plan** · Büro und Besprechung demselben Helfer zuweisen. Montag 04:00 bis 08:00 als Komfort eintragen. Beide Thermostate verwenden ihre jeweilige Komforttemperatur. Wähle im Büro für diesen Block ein anderes Profil. Das Besprechungszimmer behält sein Komfortprofil. Außerhalb der Blöcke gilt der Eco-Wert des jeweiligen Thermostats.
 
-**Woche** · Auf freier Fläche ziehen, einen Block verschieben oder die Ränder ziehen. Mit **+** einen Block ohne Ziehen anlegen. Im Dialog Anfang und Ende wählen. Wähle das Profil für den oben angezeigten Raum. Bei einem gemeinsamen Zeitplan gelten Änderungen an Beginn und Ende sowie das Löschen eines Blocks für alle zugeordneten Räume. Für Zeiträume über Mitternacht zwei Blöcke bis 24:00 und ab 00:00 verwenden. Das Raster umfasst 15 Minuten, und der Editor übernimmt vorhandene abweichende Zeiten. **Tage kopieren** ersetzt die ausgewählten Zieltage.
+**Woche** · Auf freier Fläche ziehen, einen Block verschieben oder die Ränder ziehen. Mit **+** einen Block ohne Ziehen anlegen. Im Dialog Anfang und Ende wählen. Wähle das Profil für den in der Überschrift angezeigten Raum. Bei einem gemeinsamen Zeitplan gelten Änderungen an Beginn und Ende sowie das Löschen eines Blocks für alle zugeordneten Räume. Für Zeiträume über Mitternacht zwei Blöcke bis 24:00 und ab 00:00 verwenden. Das Raster umfasst 15 Minuten, und der Editor übernimmt vorhandene abweichende Zeiten. **Tage kopieren** ersetzt die ausgewählten Zieltage.
 
 **Profile** · Komfort, Eco, Nacht, Abwesend und Frostschutz stehen als bearbeitbare Profile bereit. Eigene Profile lassen sich anlegen, bearbeiten und nach dem Entfernen aller Verwendungen löschen. Die Standardprofile für aktive Blöcke und Pausen sind vor dem Löschen geschützt. Alte Werte mit abweichender Temperatur erscheinen als zusätzliche Profile mit Gerätekennung oder als Blockprofil. Die vorhandenen Helferdaten bleiben lesbar. Neue Zuordnungen stehen unter `ms_room_<Raum-ID>` und haben für diesen Raum Vorrang.
 

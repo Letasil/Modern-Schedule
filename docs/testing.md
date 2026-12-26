@@ -1,5 +1,9 @@
 # Prüfmatrix
 
+## 3.0.1
+
+Der Browsertest öffnet Räume über ihre Karten und prüft die reduzierte Übersicht, die Raumüberschrift, Gerätenamen sowie die Navigation ohne Raum-Dropdown. Zwei Räume verwenden denselben Zeitplan mit verschiedenen Profilen. Die Eco-Anzeige wird mit einem migrierten Gerätestandard, einer Profiländerung und beiden Sprachformaten geprüft.
+
 ## 3.0.0
 
 - `npm run build` und `npm test` prüfen TypeScript, Temperaturen, Zeitgrenzen und Ziehen.

@@ -5,7 +5,7 @@ export type Hass = {
   states: Record<string, State>;
   areas: Record<string, { name: string }>;
   devices: Record<string, { area_id?: string }>;
-  entities: Record<string, { device_id?: string; area_id?: string }>;
+  entities: Record<string, { name?: string; device_id?: string; area_id?: string }>;
   language: string;
   config: { unit_system: { temperature: string } };
   callWS<T = any>(data: Record<string, unknown>): Promise<T>;

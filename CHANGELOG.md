@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.0.1
+
+### Übersicht und Raumansicht
+
+- Die Raumübersicht zeigt die Raumkarten ohne Zeitplanauswahl, Bearbeitungsschaltflächen und Zuordnungszeile.
+- Öffne eine Raumkarte, um den Zeitplan zu bearbeiten. Der Raumname steht neben **Modern-Schedule**. Über **Räume** wechselst du zurück zur Übersicht. Das zusätzliche Raum-Dropdown entfällt.
+- Die Zuordnung zeigt den Anzeigenamen des Thermostats oder der Heizgruppe aus Home Assistant. Die internen Entitäts-IDs bleiben erhalten.
+- Unter der Woche steht die eingestellte Eco-Temperatur des Raums. Bei unterschiedlichen Eco-Werten im selben Raum zeigt die Karte die Werte je Gerät an.
+
+Bestehende Profile und Zeitpläne bleiben unverändert. Nach dem Update Home Assistant neu starten, die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.1` aktualisieren und die Karte neu laden.
+
 ## 3.0.0
 
 ### Temperaturprofile pro Raum

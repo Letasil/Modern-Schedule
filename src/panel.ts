@@ -45,7 +45,7 @@ const labels = {
     none: "Keine",
     missing: "Nicht verfügbar",
     unassigned: "Kein Zeitplan zugeordnet",
-    ecoLegend: "Ohne Block gilt die zugeordnete Eco-Temperatur.",
+    ecoLegend: "Ohne Block gilt die zugeordnete Eco-Temperatur",
     help: "Hilfe",
     group: "Heizgruppe",
     wholeGroup: "Der Zeitplan gilt für die gesamte Heizgruppe.",
@@ -123,7 +123,7 @@ const labels = {
     none: "None",
     missing: "Unavailable",
     unassigned: "No assigned schedule",
-    ecoLegend: "Outside time blocks, the assigned Eco setpoint applies.",
+    ecoLegend: "Outside time blocks, the assigned Eco setpoint applies",
     help: "Help",
     group: "Heating group",
     wholeGroup: "The schedule applies to the whole heating group.",
@@ -203,14 +203,27 @@ class Schedule extends LitElement {
   roomKey(id: string) {
     return area(this.hass, id) || id;
   }
-  get options() {
-    const linked = this.planProfiles(this.active).map(([id]) => id)
-      .sort((a, b) => Number(this.ids.includes(b)) - Number(this.ids.includes(a)));
-    return [...new Set((linked.length ? linked : this.ids).map(id => this.roomKey(id)))];
-  }
   get currentRoom() {
-    if (this.mode === "profiles") return this.selected;
-    return this.options.includes(this.selected) ? this.selected : this.options[0] || "";
+    // Opening a different helper must not switch the user's room.
+    if (this.selected) return this.selected;
+    const linked = this.planProfiles(this.active).map(([id]) => id);
+    const id = this.ids.find(id => linked.includes(id)) ?? linked[0] ?? this.ids[0];
+    return id ? this.roomKey(id) : "";
+  }
+  ecoLabel() {
+    const room = this.currentRoom;
+    const presets = this.books[room];
+    const targets = this.effectiveProfiles().filter(([id]) => this.roomKey(id) === room);
+    const linked = targets.filter(([, p]) => p.helper === this.active || p.holiday_helper === this.active);
+    const ids = (linked.length ? linked : targets).map(([id]) => id);
+    const label = (id: string) => {
+      const value = presets?.[this.defaults[id]?.eco ?? "eco"]?.temperature;
+      return Number.isFinite(value) ? this.format(value) + " " + this.unit : "—";
+    };
+    if (!ids.length) return label("");
+    const values = ids.map(label);
+    return new Set(values).size === 1 ? values[0]
+      : ids.map((id, i) => this.name(id) + " · " + values[i]).join(" / ");
   }
   roomName(room: string) {
     return this.hass.areas?.[room]?.name || this.name(room);
@@ -275,7 +288,7 @@ class Schedule extends LitElement {
     return Object.keys(this.targets ?? {});
   }
   name(id: string) {
-    return this.hass.states[id]?.attributes.friendly_name || id;
+    return this.hass.states[id]?.attributes.friendly_name || this.hass.entities?.[id]?.name || id;
   }
   room(id: string) {
     return this.hass.areas?.[area(this.hass, id) || ""]?.name || this.name(id);
@@ -626,7 +639,7 @@ class Schedule extends LitElement {
                   ><strong
                     >${this.reading(id, "current_temperature")}</strong
                   >
-                  ${missing.length ? html`<small>${this.t.missing} · ${missing.join(", ")}</small>` : nothing}<span
+                  ${missing.length ? html`<small>${this.t.missing} · ${missing.map(id => this.name(id)).join(", ")}</small>` : nothing}<span
                     >${this.status(id, context)}${legacy.length ? " · " + legacy.length : ""} ·
                     ${this.reading(id, "temperature")}</span
                   >
@@ -644,7 +657,7 @@ class Schedule extends LitElement {
       })}
     </div>
     ${groups.has("")?html`<details><summary>${this.t.devicesWithoutRoom} (${groups.get("")!.length})</summary>
-      ${groups.get("")!.map(id=>html`<p>${this.name(id)} · ${id} ${this.settingsButton(id)}
+      ${groups.get("")!.map(id=>html`<p>${this.name(id)} ${this.settingsButton(id)}
       ${this.button("area",this.t.chooseRoom,()=>this.show("area",{id,key:"",device:this.hass.entities?.[id]?.device_id}))}</p>`)}</details>`:nothing}`;
   }
   choices(id:string){
@@ -736,6 +749,7 @@ class Schedule extends LitElement {
       if (d.kind === "rename") return this.updatePlan(plan, { name });
       const { id, ...source } =
         d.kind === "copy" ? await this.fresh(plan) : empty();
+      this.selected = this.currentRoom;
       this.active = (await this.ws("schedule/create", this.schedulePayload({ ...source, name }))).id;
       this.mode = "week";
       return;
@@ -889,7 +903,7 @@ class Schedule extends LitElement {
     const sensors = (re: RegExp) =>
       Object.keys(this.hass.states)
         .filter((k) => re.test(k))
-        .map((k) => [k, this.name(k) + " · " + k] as [string, string]);
+        .map((k) => [k, this.name(k)] as [string, string]);
     const dayOptions = days.map((day) => [day, this.weekdayLabel(day)] as [string, string]);
     switch (d.kind) {
       case "area":
@@ -904,7 +918,7 @@ class Schedule extends LitElement {
             ${d.device ? t.deviceArea : t.entityArea}
           </p>`;
       case "assign":
-        return html`${this.select("id",t.controllingThermostat,this.choices(d.oldId).map(k=>[k,this.name(k)+" · "+k]))}
+        return html`${this.select("id",t.controllingThermostat,this.choices(d.oldId).map(k=>[k,this.name(k)]))}
         ${d.oldId!==d.id&&this.rooms[d.oldId]?html`<p>${t.transferPlan(this.name(d.oldId), this.name(d.id))}</p>`:nothing}
         ${this.rooms[d.id]&&this.choices(d.id).length>1?this.button("more",t.addThermostat,()=>this.assign(this.choices(d.id).find(k=>k!==d.id)!)):nothing}
          ${this.select(
@@ -1008,7 +1022,7 @@ class Schedule extends LitElement {
         return html`<p>${this.tip("unlinkLegacy")}</p>`;
       case "savedTargets":
         return html`<p>${t.savedTargetsInfo}</p><div class="actions">
-          ${this.savedTargets().map((id) => this.button("assign", this.name(id) + " · " + id, () => this.assign(id)))}
+          ${this.savedTargets().map((id) => this.button("assign", this.name(id), () => this.assign(id)))}
         </div>`;
       default:
         return this.field("name", t.name);
@@ -1123,7 +1137,7 @@ class Schedule extends LitElement {
             ${this.button("addBlock", "+", () => this.edit(day, -1), this.weekdayLabel(day) + " · " + this.tip("addBlock"))}
           </div>`,
       )}
-      <p class="legend">${this.t.ecoLegend}</p>
+      <p class="legend">${this.t.ecoLegend} <strong>(${this.ecoLabel()})</strong>.</p>
     </section>`;
   }
   render() {
@@ -1131,6 +1145,7 @@ class Schedule extends LitElement {
     const t = this.t,
       p = this.plan,
       d = this.draft;
+    const room = this.mode === "dashboard" ? "" : this.currentRoom;
     const assigned = this.ids.filter(
       (id) => p && ([id, ...(!this.rooms[id] ? this.legacy(id) : [])].some((target) =>
         this.rooms[target]?.helper === p.id || this.rooms[target]?.holiday_helper === p.id)),
@@ -1159,17 +1174,18 @@ class Schedule extends LitElement {
       <ha-card
         ><main>
           <header>
-            <span>Modern-Schedule</span
+            <span>Modern-Schedule${room ? " · " + this.roomName(room) : ""}</span
             ><div class="header-actions">${this.helpButton("card-help")}
               ${this.localName === "modern-schedule-panel" ? this.button("menu", "☰", () => this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })), this.tip("menu")) : nothing}</div>
           </header>
           ${this.helpContent("card-help")}
           <fieldset class="shell" ?disabled=${this.busy}>
-            <label
+            ${room ? html`<label
               >${t.plan}<select
                 class="plans" aria-label=${t.plan}
                 data-help=${this.tip("plan")} aria-description=${this.tip("plan")}
                 @change=${(e: any) => {
+                  this.selected = room;
                   this.active = e.target.value;
                   this.mode = "week";
                 }}
@@ -1181,21 +1197,10 @@ class Schedule extends LitElement {
               ${this.button("new", t.new, () => this.show("new", { name: "" }))}${p ? html`${this.button("copy", t.copy, () => this.show("copy", { plan: p, name: p.name + " · " + t.copySuffix }))}${this.button("rename", t.rename, () => this.show("rename", { plan: p, name: p.name }))}${this.button("removePlan", t.remove, () => this.show("remove", { plan: p }))}` : nothing}${this.button("refresh", "↻", () => this.run(async () => {}), this.tip("refresh"))}
             </div>
             <p class="assigned">
-              ${assigned.map((id) => (this.targets?.[id]?.group ? t.group + " · " : "") + this.room(id) + " · " + id).join("  /  ") || t.noAssignment}
+              ${assigned.map((id) => [...new Set([this.room(id), this.name(id)])].join(" · ")).join("  /  ") || t.noAssignment}
             </p>
             ${this.savedTargets().length ? this.button("savedTargets", t.savedTargets, () => this.show("savedTargets")) : nothing}
-            ${this.mode !== "dashboard" && this.currentRoom ? html`
-              <label>${t.rooms}<select aria-label=${t.rooms} data-help=${this.tip("profiles")} aria-description=${this.tip("profiles")}
-                @change=${(event: Event) => {
-                  this.selected = (event.target as HTMLSelectElement).value;
-                  if (this.mode === "profiles" && !this.options.includes(this.selected)) {
-                    const assignment = Object.keys(this.rooms).find(id => this.roomKey(id) === this.selected);
-                    if (assignment) this.active = this.rooms[assignment].helper;
-                  }
-                  this.requestUpdate();
-                }}>
-                ${(this.mode === "profiles" ? Object.keys(this.books) : this.options).map(room => opt(room, this.roomName(room), this.currentRoom))}
-              </select></label>` : nothing}
+            ` : nothing}
             <nav>
               ${[
                 ["dashboard", t.rooms, "rooms"],
@@ -1208,7 +1213,7 @@ class Schedule extends LitElement {
                     aria-pressed=${this.mode === key}
                     data-help=${this.tip(hint as HelpKey)} aria-description=${this.tip(hint as HelpKey)}
                     class=${this.mode === key ? "primary" : ""}
-                    @click=${() => { if (key === "profiles") this.selected = this.currentRoom; this.mode = key; }}
+                    @click=${() => { if (key !== "dashboard") this.selected = this.currentRoom; this.mode = key; }}
                   >
                     ${text}
                   </button>`,

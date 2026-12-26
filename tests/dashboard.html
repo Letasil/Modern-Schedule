@@ -201,6 +201,8 @@
     const books = JSON.parse(sessionStorage.getItem("books") || "null") ||
       Object.fromEntries([...new Set([...Object.keys(rooms), ...Object.keys(targets)].map(id => entities[id]?.area_id || id))]
         .map(room => [room, structuredClone(presets)]));
+    const defaults = { "climate.empfang": { eco: "legacyEco" } };
+    books.empfang.legacyEco = { name: "Eco Empfang", temperature: 16.5 };
     window.fixture = { helpers, rooms, books, states, targets, automations, card };
     card.hass = {
       states,
@@ -248,7 +250,7 @@
               books[arg.room] = structuredClone(arg.presets);
               sessionStorage.setItem("books", JSON.stringify(books));
             }
-            return structuredClone({ room_presets: books, defaults: {}, entities: schedules, targets });
+            return structuredClone({ room_presets: books, defaults, entities: schedules, targets });
           case "schedule/create": {
             const h = { ...arg, id: "plan_" + ++helperSequence };
             helpers.push(h);

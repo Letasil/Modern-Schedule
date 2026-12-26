@@ -32,6 +32,9 @@ header,
 footer {
   justify-content: space-between;
 }
+header > span, .legend {
+  overflow-wrap: anywhere;
+}
 header {
   font-weight: 650;
   color: var(--muted);
