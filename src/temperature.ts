@@ -3,8 +3,7 @@ export const temperatureStep = 0.5;
 export function formatTemperature(value: number, language: string) {
   return new Intl.NumberFormat(language, {
     minimumFractionDigits: 1,
-    // Preserve the precision of values already saved by older versions.
-    maximumFractionDigits: 20,
+    maximumFractionDigits: 1,
     useGrouping: false,
   }).format(value);
 }

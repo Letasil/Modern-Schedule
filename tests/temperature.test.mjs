@@ -16,7 +16,7 @@ test("temperature input, half-degree editing and localized values agree", () => 
   for (const invalid of ["", "NaN", "2e1", "18,55", Infinity, null])
     assert.throws(() => readTemperature(invalid));
   assert.equal(readTemperature(21.375), 21.375);
-  assert.equal(formatTemperature(21.375, "de"), "21,375");
+  assert.equal(formatTemperature(21.375, "de"), "21,4");
   assert.equal(adjustTemperature(20.3, 1, 5, 30), 20.8);
   assert.equal(adjustTemperature(20.8, -1, 5, 30), 20.3);
   assert.equal(adjustTemperature(29.8, 1, 5, 30), 30);

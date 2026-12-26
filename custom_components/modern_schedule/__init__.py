@@ -10,21 +10,20 @@ except ImportError:  # Older Home Assistant Core versions
     import voluptuous as vol
 from homeassistant.components import frontend, panel_custom, websocket_api as ws
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.const import EVENT_CORE_CONFIG_UPDATE, EVENT_HOMEASSISTANT_STARTED, EVENT_STATE_REPORTED
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
-from homeassistant.helpers.event import async_track_point_in_utc_time
+
 
 from .heating import resolve_targets, signature, visible_targets
-from .holiday import WEEKDAYS, project_day
+from .profiles import blocks, import_value, initial, migrate, reference, room_id, validate
 
 
 DOMAIN = "modern_schedule"
 LOG = logging.getLogger(__name__)
 MISSING = {"unavailable", "unknown"}
 TARGETS_CHANGED = DOMAIN + "_targets_changed"
-HOLIDAY_DAYS_CHANGED = DOMAIN + "_holiday_days_changed"
 
 
 def schedule_entities(hass):
@@ -49,9 +48,6 @@ class Controller:
         self._topology = None
         self._visible = None
         self._schedule_entities = schedule_entities(hass)
-        self._holiday_days = {}
-        self._holiday_timers = {}
-        self._projected_entities = set()
         self.active = True
 
     @property
@@ -90,8 +86,7 @@ class Controller:
         return er.async_get(self.hass).async_get_entity_id("schedule", "schedule", helper) if helper else None
 
     def holiday_active(self, profile):
-        return self.hass.states.is_state(profile.get("holiday", ""),
-                                         "off" if profile.get("holiday_inverted") else "on")
+        return self.hass.states.is_state(profile.get("holiday", ""), "on")
 
     def holiday_state(self, entity_id):
         state = self.hass.states.get(entity_id) if entity_id else None
@@ -108,48 +103,27 @@ class Controller:
             entity_id == self.schedule_entity(profile["helper"]) and not self.holiday_state(holiday_entity)
         )
 
-    def holiday_status(self):
-        return {climate: day.status() for climate, day in self._holiday_days.items()}
+    def presets(self, room):
+        return self.entry.options["room_presets"].get(room) or initial(self.hass)
 
-    @callback
-    def update_holiday_timer(self, climate, day):
-        previous = self._holiday_days.get(climate)
-        if day == previous and (day is None or climate in self._holiday_timers):
-            return
-        if cancel := self._holiday_timers.pop(climate, None):
-            cancel()
-        if day is None:
-            self._holiday_days.pop(climate, None)
-        else:
-            self._holiday_days[climate] = day
+    def store(self, room, items, **changes):
+        options = self.entry.options
+        rooms = {**options["room_presets"], room: items}
+        self.hass.config_entries.async_update_entry(self.entry, options={**options, **changes, "room_presets": rooms})
 
-            @callback
-            def at_boundary(_time):
-                self._holiday_timers.pop(climate, None)
-                self.hass.async_create_task(self.apply(climate, day.entity_id))
-
-            self._holiday_timers[climate] = async_track_point_in_utc_time(self.hass, at_boundary, day.next_event)
-        if day != previous:
-            self._projected_entities = {projected.entity_id for projected in self._holiday_days.values()}
-            self.hass.bus.async_fire(HOLIDAY_DAYS_CHANGED)
-
-    @callback
-    def is_projected_schedule(self, data):
-        # An edit to the selected weekday may leave the native entity's current state unchanged.
-        return data["entity_id"] in self._projected_entities
-
-    @callback
-    def schedule_reported(self, event):
-        source = event.data["entity_id"]
-        for climate, day in self._holiday_days.items():
-            if day.entity_id == source:
-                self.hass.async_create_task(self.apply(climate, source))
-
-    @callback
-    def timezone_changed(self, event):
-        if "time_zone" in event.data:
-            for climate in self._holiday_days:
-                self.hass.async_create_task(self.apply(climate))
+    def used(self, room):
+        keys = {"comfort", "eco"}
+        helpers = set()
+        for climate, profile in self.profiles.items():
+            if room_id(self.hass, climate) == room:
+                keys.update(self.entry.options["defaults"].get(climate, {}).values())
+                keys.add(profile.get("vacation_profile"))
+                helpers.update((profile["helper"], profile.get("holiday_helper")))
+        for helper, entity in schedule_entities(self.hass).items():
+            for data in blocks(self.hass, entity):
+                if helper in helpers or "ms_room_" + room in data:
+                    keys.add(reference(data, room))
+        return keys
 
     def watch(self):
         self.stop_watching()
@@ -158,19 +132,12 @@ class Controller:
             self.hass.bus.async_listen("state_changed", self.changed),
             self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self.registry_changed),
             self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self.registry_changed),
-            self.hass.bus.async_listen(EVENT_STATE_REPORTED, self.schedule_reported, event_filter=self.is_projected_schedule),
-            self.hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, self.timezone_changed),
         ))
 
     def stop_watching(self):
         for remove in self.listeners:
             remove()
         self.listeners.clear()
-        for cancel in self._holiday_timers.values():
-            cancel()
-        self._holiday_timers.clear()
-        self._holiday_days.clear()
-        self._projected_entities.clear()
 
     @callback
     def registry_changed(self, event):
@@ -239,23 +206,30 @@ class Controller:
         schedule = alternate or (self.hass.states.get(normal) if normal else None)
         if schedule is None or schedule.state not in ("on", "off"):
             return
-        day = None
-        if holiday and (alternate or not holiday_helper) and (weekday := profile.get("holiday_weekday")):
-            day = project_day(self.hass, schedule.entity_id, weekday)
-        active = bool(day.block) if day else schedule.state == "on"
-        attrs = dict(day.data if day else schedule.attributes) if active else {}
+        room = room_id(self.hass, climate)
+        items = dict(self.presets(room))
+        defaults = self.entry.options["defaults"].get(climate, {})
+        active = schedule.state == "on"
         if vacation:
-            attrs = {"ms_profile": profile.get("vacation_profile")}
-        elif holiday and (alternate or not holiday_helper):
-            if (active or not (alternate or day)) and (preset_id := profile.get("holiday_profile")):
-                attrs.pop("ms_temperature", None)
-                attrs["ms_profile"] = preset_id
-        preset = self.entry.options.get("presets", {}).get(attrs.get("ms_profile"))
-        return active, attrs, preset, day
+            key = profile.get("vacation_profile")
+        elif active:
+            attrs = schedule.attributes
+            try:
+                key = reference(attrs, room, defaults.get("comfort", "comfort"))
+                if key not in items and "ms_temperature" in attrs:
+                    import_value(items, attrs, room)
+                    self.store(room, items)
+            except (TypeError, ValueError, AttributeError):
+                LOG.warning("Invalid block for %s", climate)
+                return
+        else:
+            key = defaults.get("eco", "eco")
+        if not isinstance(key, str) or key not in items:
+            LOG.warning("Unknown profile %s for %s", key, climate)
+            return
+        return items[key]["temperature"]
 
-    async def apply_temperature(self, climate, profile, active, attrs, preset):
-        default = preset["temperature"] if preset else profile["comfort"] if active else profile["eco"]
-        setpoint = attrs.get("ms_temperature", default)
+    async def apply_temperature(self, climate, setpoint):
         for entity_id in self.controls_for(climate):
             state = self.hass.states.get(entity_id)
             if state and state.state not in MISSING and state.attributes.get("supported_features", 0) & 1:
@@ -273,16 +247,9 @@ class Controller:
                 return
             if source.startswith("schedule.") and not self.follows_schedule_event(profile, source):
                 return
-            current = self.effective(climate, profile)
-            day = current[3] if current else None
-            previous = self._holiday_days.get(climate)
-            self.update_holiday_timer(climate, day)
-            if source.startswith("schedule.") and day and day.same_block(previous):
-                return
-            if not current:
-                return
-            active, attrs, preset, _day = current
-            await self.apply_temperature(climate, profile, active, attrs, preset)
+            setpoint = self.effective(climate, profile)
+            if setpoint is not None:
+                await self.apply_temperature(climate, setpoint)
 
 
 @ws.websocket_command({vol.Required("type"): DOMAIN + "/profiles"})
@@ -298,13 +265,9 @@ def profiles(hass, connection, msg):
     vol.Required("climate"): cv.entity_id,
     vol.Required("previous"): vol.Any(None, dict),
     vol.Required("profile"): vol.Any(None, {
-        vol.Required("helper"): str, vol.Required("comfort"): vol.Coerce(float),
-        vol.Required("eco"): vol.Coerce(float),
+        vol.Required("helper"): str,
         vol.Optional("holiday"): cv.entity_id,
-        vol.Optional("holiday_inverted"): bool,
         vol.Optional("holiday_helper"): str,
-        vol.Optional("holiday_weekday"): vol.In(WEEKDAYS),
-        vol.Optional("holiday_profile"): str,
         vol.Optional("vacation"): cv.entity_id,
         vol.Optional("vacation_profile"): str,
         vol.Optional("category"): str,
@@ -319,6 +282,8 @@ async def configure(hass, connection, msg):
         return
     climate, p = msg["climate"], msg["profile"]
     values = dict(ctl.profiles)
+    room = room_id(hass, climate)
+    items = dict(ctl.presets(room))
     try:
         if values.get(climate) != msg["previous"]:
             raise ValueError("Raum wurde inzwischen geändert. Ansicht aktualisieren.")
@@ -329,37 +294,36 @@ async def configure(hass, connection, msg):
             states = [state for entity_id in controls if (state := hass.states.get(entity_id)) and state.attributes.get("supported_features", 0) & 1]
             if not states:
                 raise ValueError("Thermostat mit einzelnem Sollwert erforderlich")
-            for state in states:
-                for key in ("comfort", "eco"):
-                    bounded(p[key], state.attributes, "min_temp", "max_temp")
+            if p.get("vacation") and p.get("vacation_profile") not in items:
+                raise ValueError("Urlaubsprofil fehlt")
             helper = ctl.schedule_entity(p["helper"])
             schedule = hass.states.get(helper) if helper else None
             if not schedule or not schedule.attributes.get("editable"):
                 raise ValueError("Editierbarer Zeitplanhelfer erforderlich")
             holiday_helper = p.get("holiday_helper")
-            if p.get("holiday_weekday") and not p.get("holiday"):
-                raise ValueError("Feiertagssensor für die Wochentagswahl erforderlich")
             if holiday_helper and holiday_helper != (msg["previous"] or {}).get("holiday_helper"):
                 if not p.get("holiday") or not ctl.holiday_state(ctl.schedule_entity(holiday_helper)):
                     raise ValueError("Gültiger Feiertags-Zeitplan erforderlich")
             for key, domains in (("holiday", ("binary_sensor.",)), ("vacation", ("binary_sensor.", "input_boolean."))):
                 if key in p and not p[key].startswith(domains):
                     raise ValueError("Unzulässiger Sensor")
+            for plan in (helper, ctl.schedule_entity(holiday_helper)):
+                for data in blocks(hass, plan):
+                    if import_value(items, data, room) not in items:
+                        raise ValueError("Fehlendes Raumprofil / Missing room profile")
             values[climate] = p
     except (ValueError, KeyError, TypeError) as exc:
         connection.send_error(msg["id"], "invalid_profile", str(exc))
         return
-    hass.config_entries.async_update_entry(ctl.entry, options={**ctl.entry.options,"profiles": values})
+    ctl.store(room, items, profiles=values)
     ctl.update_targets()
-    if p is None:
-        ctl.update_holiday_timer(climate, None)
-    else:
+    if p is not None:
         await ctl.apply(climate)
     connection.send_result(msg["id"])
 
 
 @ws.websocket_command({vol.Required("type"): DOMAIN + "/settings",
-    vol.Optional("presets"): dict, vol.Optional("previous"): dict})
+    vol.Optional("room"): str, vol.Optional("presets"): dict, vol.Optional("previous"): dict})
 @ws.require_admin
 @ws.async_response
 async def settings(hass, connection, msg):
@@ -367,36 +331,40 @@ async def settings(hass, connection, msg):
     if not ctl:
         connection.send_error(msg["id"], "not_loaded", "Modern-Schedule ist nicht geladen")
         return
-    presets = ctl.entry.options.get("presets", {})
+    targets = set(ctl.visible[0]) | set(ctl.profiles)
+    rooms = {room_id(hass, climate) for climate in targets}
     if "presets" in msg:
-        if msg.get("previous") != presets:
-            connection.send_error(msg["id"], "conflict", "Profile neu laden")
+        room = msg.get("room")
+        if room not in rooms or msg.get("previous") != ctl.presets(room):
+            connection.send_error(msg["id"], "conflict", "Profile neu laden / Reload profiles")
             return
+        proposed = msg["presets"]
+        affected = [c for c in targets if room_id(hass, c) == room]
         try:
-            proposed = msg["presets"]
-            names = set()
+            validate(proposed)
+            removed = set(ctl.presets(room)) - proposed.keys()
+            if removed and removed & ctl.used(room):
+                raise ValueError
             for key, item in proposed.items():
-                if not isinstance(item, dict) or set(item) - {"name", "temperature"}:
-                    raise ValueError
-                if not isinstance(item["name"], str) or not item["name"].strip() or not isfinite(float(item["temperature"])):
-                    raise ValueError
-                if item["name"] in names:
-                    raise ValueError
-                item["temperature"] = float(item["temperature"])
-                names.add(item["name"])
-            for profile in ctl.profiles.values():
-                for field in ("vacation_profile", "holiday_profile"):
-                    if field in profile and profile[field] not in proposed:
-                        raise ValueError
-        except (ValueError, KeyError, TypeError):
-            connection.send_error(msg["id"], "invalid", "Profil ungültig oder in Verwendung")
+                if item["temperature"] == msg["previous"].get(key, {}).get("temperature"):
+                    continue
+                for climate in affected:
+                    for entity in ctl.controls_for(climate):
+                        state = hass.states.get(entity)
+                        if state and state.state not in MISSING:
+                            bounded(item["temperature"], state.attributes, "min_temp", "max_temp")
+        except (ValueError, KeyError, TypeError, OverflowError):
+            connection.send_error(msg["id"], "invalid", "Profil ungültig oder in Verwendung / Invalid profile or in use")
             return
-        presets = proposed
-        hass.config_entries.async_update_entry(ctl.entry, options={**ctl.entry.options,"presets": presets})
-        for climate in ctl.profiles:
-            await ctl.apply(climate)
-    connection.send_result(msg["id"], {"presets":presets,"entities":schedule_entities(hass),
-                                      "targets":ctl.visible[0], "holiday_days":ctl.holiday_status()})
+        ctl.store(room, proposed)
+        # A slow or offline thermostat must not delay the save acknowledgement.
+        for climate in affected:
+            if climate in ctl.profiles:
+                hass.async_create_task(ctl.apply(climate))
+    connection.send_result(msg["id"], {
+        "room_presets": {room: ctl.presets(room) for room in rooms},
+        "defaults": ctl.entry.options["defaults"], "entities": schedule_entities(hass),
+        "targets": ctl.visible[0]})
 
 
 @ws.websocket_command({vol.Required("type"): DOMAIN + "/subscribe_targets"})
@@ -414,20 +382,6 @@ def subscribe_targets(hass, connection, msg):
     publish()
 
 
-@ws.websocket_command({vol.Required("type"): DOMAIN + "/subscribe_holiday_days"})
-@ws.require_admin
-@callback
-def subscribe_holiday_days(hass, connection, msg):
-    @callback
-    def publish(_event=None):
-        if ctl := hass.data.get(DOMAIN):
-            connection.send_message(ws.event_message(msg["id"], ctl.holiday_status()))
-
-    connection.subscriptions[msg["id"]] = hass.bus.async_listen(HOLIDAY_DAYS_CHANGED, publish)
-    connection.send_result(msg["id"])
-    publish()
-
-
 async def async_setup(hass, config):
     await hass.http.async_register_static_paths([StaticPathConfig("/modern_schedule_assets", str(Path(__file__).parent / "frontend"), False)])
     ws.async_register_command(hass, settings)
@@ -441,34 +395,13 @@ async def async_setup(hass, config):
     ws.async_register_command(hass, profiles)
     ws.async_register_command(hass, configure)
     ws.async_register_command(hass, subscribe_targets)
-    ws.async_register_command(hass, subscribe_holiday_days)
     return True
 
 
 async def async_setup_entry(hass, entry):
-    # Upgrade stored assignments before starting listeners or restoring setpoints.
-    # Native schedules and external helpers belong to Home Assistant.
-    options = dict(entry.options)
-    for section, obsolete in (
-        ("profiles", {"priority_entity", "priority", "holiday_priority", "vacation_priority"}),
-        ("presets", {"selector"}),
-    ):
-        if section in options:
-            options[section] = {
-                key: {k: v for k, v in item.items() if k not in obsolete}
-                for key, item in options[section].items()
-            }
-    if options != entry.options:
-        hass.config_entries.async_update_entry(entry, options=options)
-    if "presets" not in entry.options:
-        values = {"comfort": ("Komfort", 22), "eco": ("Eco", 18), "night": ("Nacht", 19),
-                  "away": ("Abwesend", 16), "frost": ("Frostschutz", 7)}
-        fahrenheit = hass.config.units.temperature_unit == "°F"
-        presets = {k: {"name": name, "temperature": round(temp*1.8+32) if fahrenheit else temp}
-                   for k, (name,temp) in values.items()}
-        hass.config_entries.async_update_entry(entry, options={**entry.options, "presets": presets})
+    await migrate(hass, entry)
     ctl = Controller(hass, entry)
-    await panel_custom.async_register_panel(hass, frontend_url_path="modern-schedule", webcomponent_name="modern-schedule-panel", sidebar_title="Modern-Schedule", sidebar_icon="mdi:calendar-clock", module_url="/modern_schedule_assets/panel.js?v=2.0.0", require_admin=True)
+    await panel_custom.async_register_panel(hass, frontend_url_path="modern-schedule", webcomponent_name="modern-schedule-panel", sidebar_title="Modern-Schedule", sidebar_icon="mdi:calendar-clock", module_url="/modern_schedule_assets/panel.js?v=3.0.0", require_admin=True)
     hass.data[DOMAIN] = ctl
     ctl.watch()
 

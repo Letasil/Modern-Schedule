@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.0.0
+
+### Temperaturprofile pro Raum
+
+- Unter **Räume → Zahnrad → Profile** oder in der Wochenansicht des gewählten Raums Temperaturprofile anlegen, ändern und löschen. Mehrere Thermostate im selben Home-Assistant-Bereich verwenden denselben Profilbestand.
+- Gemeinsame Helfer teilen die Blockzeiten. Jedes Zimmer kann einem Block ein eigenes Profil zuordnen. Außerhalb der Blöcke gilt das Eco-Profil. Temperaturfelder in der Zuordnung und direkte Blockwerte entfallen.
+- Der Dialog schließt nach der Speicherbestätigung. Bei einem Fehler bleiben die Eingaben erhalten. Profile in Verwendung sind vor dem Löschen geschützt.
+- An Feiertagen schaltet ausschließlich das Signal `on` auf den ausgewählten Plan um. Bei fehlendem Signal oder Plan gilt der normale Zeitplan. Urlaub hat weiter Vorrang.
+
+### Vor dem Update
+
+Erstelle ein Home-Assistant-Backup für einen möglichen Rückwechsel. Prüfe bisher invertierte Arbeitstagssensoren und ersetze sie durch einen Sensor, der am Feiertag `on` meldet. Bisherige Wochentagsumleitungen und Feiertagsprofile entfallen. Lege die gewünschten Zeiten und Profile im Feiertagsplan fest.
+
+Die Integration sichert die bisherigen Optionen einmalig unter `.storage/modern_schedule.pre_room.<Eintrags-ID>`. Sie kopiert globale Profile pro Raum und erhält abweichende Komfort-, Eco- und Blockwerte als zusätzliche Profile. Native Helfer bleiben erhalten. Die Konfiguration von 3.0 ist mit der alten Karte und der alten WebSocket-Schnittstelle inkompatibel.
+
+Nach dem Update Home Assistant neu starten, die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.0` ändern und alle offenen Karten neu laden.
+
 ## 2.0.0
 
 Modern-Schedule regelt nur noch die Solltemperatur nach Zeitplan. Pro Block legst du Anfang, Ende und Temperatur fest. Du kannst einen festen Wert, ein Temperaturprofil oder den Komfortwert des Raums verwenden. Außerhalb der Blöcke gilt Eco. Feiertags- und Urlaubsregeln bleiben verfügbar.

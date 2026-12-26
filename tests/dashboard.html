@@ -77,8 +77,7 @@
       areas = {},
       schedules = {},
       categories = [],
-      automations = {},
-      holidayDays = {};
+      automations = {};
     for (const [i, name] of ["Büro", "Empfang", "Besprechung"].entries()) {
       const key = ["buero", "empfang", "meeting"][i],
         id = "climate." + key;
@@ -97,8 +96,6 @@
         },
       };
       rooms[id] = {
-        comfort: 22,
-        eco: 18,
         helper: i === 1 ? "empfang" : "buero",
         category: "Heizung",
       };
@@ -140,7 +137,7 @@
       attributes: { friendly_name: "Feiertag" },
     };
     states["binary_sensor.arbeitstag"] = {
-      state: "off",
+      state: "on",
       attributes: { friendly_name: "Arbeitstag" },
     };
     states["input_boolean.urlaub"] = {
@@ -185,28 +182,26 @@
       states["climate.wohnzimmer_override"] = structuredClone(states["climate.wohnzimmer"]);
       states["climate.wohnzimmer_override"].attributes.friendly_name = "Wohnzimmer Override";
       if (new URL(location.href).searchParams.has("legacy")) {
-        rooms["climate.wohnzimmer_override"] = { helper: "buero", comfort: 21, eco: 17 };
+        rooms["climate.wohnzimmer_override"] = { helper: "buero" };
       }
       if (new URL(location.href).searchParams.has("holiday")) {
         rooms["climate.heizgruppe_buero"] = {
           ...rooms["climate.buero"],
           holiday: "binary_sensor.feiertag",
           holiday_helper: "feiertag_buero",
-          holiday_weekday: "sunday",
-          holiday_profile: "night",
-          holiday_priority: "Gäste",
         };
         states["binary_sensor.feiertag"].state = "on";
-        holidayDays["climate.heizgruppe_buero"] = { entity_id: "schedule.feiertag_buero", weekday: "sunday", state: "on", attributes: {} };
+
       }
       const sorted = Object.entries(targets).sort(([, a], [, b]) => Number(b.group) - Number(a.group));
       for (const id of Object.keys(targets)) delete targets[id];
       Object.assign(targets, Object.fromEntries(sorted));
     }
     let helperSequence = 0;
-    let notifyHolidayDays;
-    const publishHolidayDays = () => notifyHolidayDays?.(structuredClone(holidayDays));
-    window.fixture = { helpers, rooms, presets, states, targets, automations, holidayDays, publishHolidayDays, card };
+    const books = JSON.parse(sessionStorage.getItem("books") || "null") ||
+      Object.fromEntries([...new Set([...Object.keys(rooms), ...Object.keys(targets)].map(id => entities[id]?.area_id || id))]
+        .map(room => [room, structuredClone(presets)]));
+    window.fixture = { helpers, rooms, books, states, targets, automations, card };
     card.hass = {
       states,
       areas,
@@ -217,14 +212,6 @@
         time_zone: "Europe/Berlin",
       },
       language: "de",
-      connection: {
-        async subscribeMessage(callback, { type }) {
-          if (type !== "modern_schedule/subscribe_holiday_days") return () => {};
-          notifyHolidayDays = callback;
-          publishHolidayDays();
-          return () => { notifyHolidayDays = undefined; };
-        },
-      },
       async callApi(method, path, data) {
         if (method === "GET") {
           if (!automations[path]) throw { status: 404 };
@@ -256,10 +243,12 @@
             return structuredClone(rooms);
           case "modern_schedule/settings":
             if (arg.presets) {
-              for (const k of Object.keys(presets)) delete presets[k];
-              Object.assign(presets, arg.presets);
+              if (fixture.fail) throw Error("offline");
+              if (fixture.pending) await fixture.pending;
+              books[arg.room] = structuredClone(arg.presets);
+              sessionStorage.setItem("books", JSON.stringify(books));
             }
-            return structuredClone({ presets, entities: schedules, targets, holiday_days: holidayDays });
+            return structuredClone({ room_presets: books, defaults: {}, entities: schedules, targets });
           case "schedule/create": {
             const h = { ...arg, id: "plan_" + ++helperSequence };
             helpers.push(h);
@@ -281,11 +270,6 @@
           case "modern_schedule/configure":
             if (arg.profile) rooms[arg.climate] = arg.profile;
             else delete rooms[arg.climate];
-            if (arg.profile?.holiday_weekday) {
-              holidayDays[arg.climate] = { entity_id: schedules[arg.profile.holiday_helper || arg.profile.helper],
-                weekday: arg.profile.holiday_weekday, state: "on", attributes: {} };
-            } else delete holidayDays[arg.climate];
-            publishHolidayDays();
             return;
           default:
             throw Error(type);

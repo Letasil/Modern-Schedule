@@ -1,14 +1,14 @@
-# Modern-Schedule 2.0.0
+# Modern-Schedule 3.0.0
 
 Modern-Schedule ist eine Heizungssteuerung von [SmartSphere](https://www.smart-sphere.eu/) für Home Assistant. Eine Lovelace-Karte verbindet die Raumübersicht mit der Wochenplanung. Die Integration führt die Temperaturwechsel auch bei geschlossenem Browser aus.
 
-**[Modern-Schedule v2.0.0 herunterladen](https://github.com/Letasil/Modern-Schedule/releases/download/v2.0.0/modern_schedule.zip)**
+**[Modern-Schedule v3.0.0 herunterladen](https://github.com/Letasil/Modern-Schedule/releases/download/v3.0.0/modern_schedule.zip)**
 
 ![Wochenplan mit Komfort- und Nachtblöcken](docs/week-dark.png)
 
 ## Screenshots
 
-| Raumübersicht | Zeitblock mit eigenem Sollwert |
+| Raumübersicht | Zeitblock mit Raumprofil |
 | --- | --- |
 | ![Räume im dunklen Design](docs/rooms-dark.png) | ![Zeitblock im dunklen Design](docs/editor-dark.png) |
 | ![Räume im hellen Design](docs/rooms-light.png) | ![Zeitblock im hellen Design](docs/editor-light.png) |
@@ -20,24 +20,35 @@ Modern-Schedule ist eine Heizungssteuerung von [SmartSphere](https://www.smart-s
 
 ![Wochenplan im hellen Design](docs/week-light.png)
 
-Die Beispielinstallation zeigt zuerst die Heizgruppen für Büro und Flur. Danach folgt das einzelne Empfangsthermostat. Der Zeitblock-Editor zeigt das Profil **Komfort** mit einem eigenen Sollwert von **21,5 °C** für Montag von 04:00 bis 08:00 Uhr.
+## Update auf 3.0.0
 
-## Update auf 2.0.0
+### Temperaturprofile pro Raum
 
-Modern-Schedule regelt nur noch die Solltemperatur nach Zeitplan. Pro Block legst du Anfang, Ende und Temperatur fest. Du kannst einen festen Wert, ein Temperaturprofil oder den Komfortwert des Raums verwenden. Außerhalb der Blöcke gilt Eco. Feiertags- und Urlaubsregeln bleiben verfügbar.
+- Unter **Räume → Zahnrad → Profile** oder in der Wochenansicht des gewählten Raums Temperaturprofile anlegen, ändern und löschen. Mehrere Thermostate im selben Home-Assistant-Bereich verwenden denselben Profilbestand.
+- Gemeinsame Helfer teilen die Blockzeiten. Jedes Zimmer kann einem Block ein eigenes Profil zuordnen. Außerhalb der Blöcke gilt das Eco-Profil. Temperaturfelder in der Zuordnung und direkte Blockwerte entfallen.
+- Der Dialog schließt nach der Speicherbestätigung. Bei einem Fehler bleiben die Eingaben erhalten. Profile in Verwendung sind vor dem Löschen geschützt.
+- An Feiertagen schaltet ausschließlich das Signal `on` auf den ausgewählten Plan um. Bei fehlendem Signal oder Plan gilt der normale Zeitplan. Urlaub hat weiter Vorrang.
+
+### Vor dem Update
+
+Erstelle ein Home-Assistant-Backup für einen möglichen Rückwechsel. Prüfe bisher invertierte Arbeitstagssensoren und ersetze sie durch einen Sensor, der am Feiertag `on` meldet. Bisherige Wochentagsumleitungen und Feiertagsprofile entfallen. Lege die gewünschten Zeiten und Profile im Feiertagsplan fest.
+
+Die Integration sichert die bisherigen Optionen einmalig unter `.storage/modern_schedule.pre_room.<Eintrags-ID>`. Sie kopiert globale Profile pro Raum und erhält abweichende Komfort-, Eco- und Blockwerte als zusätzliche Profile. Native Helfer bleiben erhalten. Die Konfiguration von 3.0 ist mit der alten Karte und der alten WebSocket-Schnittstelle inkompatibel.
+
+Nach dem Update Home Assistant neu starten, die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.0` ändern und alle offenen Karten neu laden.
 
 **Umstieg von 1.x**
 
 - Prioritäten und die Ausgabe von Profilnamen an `input_select` entfallen. Prüfe vor dem Update eigene Automationen, die bisher auf diese Änderungen reagiert haben. Sichere deine Konfiguration für einen eventuellen Rückwechsel.
 - Vorhandene Auswahlhelfer und ihre Werte bleiben erhalten. Modern-Schedule entfernt die alten Verknüpfungen beim Start. Temperaturen, Profile, Raumzuordnungen und native Zeitpläne bleiben erhalten.
 - Alte Blockdaten unter `ms_priority` haben keine Wirkung mehr. Beim Speichern oder Kopieren eines Plans entfernt die Karte dieses Feld aus dem geschriebenen Plan. Andere Zusatzdaten bleiben erhalten.
-- In HACS die Integration aktualisieren, Home Assistant neu starten und die vorhandene Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=2.0.0` ändern. Danach alle geöffneten Dashboards neu laden.
+- In HACS die Integration aktualisieren, Home Assistant neu starten und die vorhandene Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.0` ändern. Danach alle geöffneten Dashboards neu laden.
 
 ## Installation
 
 1. Den Inhalt des Release-Anhangs **modern_schedule.zip** in **custom_components/modern_schedule/** entpacken.
 2. Home Assistant neu starten. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Modern-Schedule** auswählen. Für die Bearbeitung ist ein Administratorkonto erforderlich.
-3. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/modern_schedule_assets/panel.js?v=2.0.0` als JavaScript-Modul hinzufügen. Die Ressourcenverwaltung setzt gegebenenfalls den erweiterten Benutzermodus voraus.
+3. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/modern_schedule_assets/panel.js?v=3.0.0` als JavaScript-Modul hinzufügen. Die Ressourcenverwaltung setzt gegebenenfalls den erweiterten Benutzermodus voraus.
 4. Eine manuelle Karte hinzufügen. Die gleiche Oberfläche ist auch über die Seitenleiste erreichbar.
 
 ```yaml
@@ -59,7 +70,7 @@ Unter **Räume → Zahnrad** für ein physikalisches Thermostat oder eine Heizgr
 
 Modern-Schedule erkennt Geräte anhand der Entitäts- und Geräteregistry von Home Assistant. Die Karte berücksichtigt die Integration, das registrierte Gerät und dessen Kennungen, gegebenenfalls auch Hersteller und Modell. Virtuelle Thermostate, Template-Entitäten, RoomMind-Räume und Overrides sowie Hilfs- und Proxy-Entitäten werden aus der normalen Auswahl ausgeblendet. Eine Climate-Entität ohne belastbare Gerätezuordnung bleibt ebenfalls ausgeblendet.
 
-Heizgruppen stehen oben. Dazu zählen Home-Assistant-Gruppen mit Heizthermostaten oder weiteren Heizgruppen, steuerbare Climate-Gruppen mit veröffentlichter Mitgliedsliste und native Homematic IP Cloud-Heizgruppen. In der Übersicht erscheint für eine erkannte Gruppe nur das gemeinsame Steuerziel. Für die Zuordnung einzelner Mitglieder verwendet die Karte die veröffentlichten Entitätsbeziehungen. Der Home-Assistant-Bereich dient der Anzeige. Zwei unabhängige Geräte im selben Bereich lassen sich einzeln zuordnen.
+Heizgruppen stehen oben. Dazu zählen Home-Assistant-Gruppen mit Heizthermostaten oder weiteren Heizgruppen, steuerbare Climate-Gruppen mit veröffentlichter Mitgliedsliste und native Homematic IP Cloud-Heizgruppen. In der Übersicht erscheint für eine erkannte Gruppe nur das gemeinsame Steuerziel. Für die Zuordnung einzelner Mitglieder verwendet die Karte die veröffentlichten Entitätsbeziehungen. Die Bereichs-ID bestimmt den Profilbestand. Für Geräte ohne Bereich gilt die Entitäts-ID. Zwei unabhängige Geräte im selben Bereich lassen sich einzeln zuordnen.
 
 Mit RoomMind 2.2 erscheinen die physikalischen Wandthermostate und Heizkörperregler. Eine Home-Assistant-Heizgruppe aus diesen Geräten erscheint als gemeinsames Steuerziel. RoomMind 2.2 stellt seine Raum- und Override-Entitäten zusätzlich in Home Assistant bereit. Modern-Schedule blendet diese in der Raumübersicht aus.
 
@@ -67,11 +78,11 @@ Beim Upgrade bleiben Einzelzuordnungen untergeordneter Geräte erhalten. Sie gel
 
 Die [Prüfmatrix](docs/testing.md) beschreibt die automatisierten Tests und ihre Abdeckung.
 
-**Beispiel für einen gemeinsamen Plan** · Büro und Besprechung demselben Helfer zuweisen. Montag 04:00 bis 08:00 als Komfort eintragen. Beide Thermostate verwenden ihre jeweilige Komforttemperatur. Ein eigenes Profil mit 20 °C gilt für beide. Außerhalb der Blöcke gilt der Eco-Wert des jeweiligen Thermostats.
+**Beispiel für einen gemeinsamen Plan** · Büro und Besprechung demselben Helfer zuweisen. Montag 04:00 bis 08:00 als Komfort eintragen. Beide Thermostate verwenden ihre jeweilige Komforttemperatur. Wähle im Büro für diesen Block ein anderes Profil. Das Besprechungszimmer behält sein Komfortprofil. Außerhalb der Blöcke gilt der Eco-Wert des jeweiligen Thermostats.
 
-**Woche** · Auf freier Fläche ziehen, einen Block verschieben oder die Ränder ziehen. Mit **+** einen Block ohne Ziehen anlegen. Im Dialog Anfang und Ende wählen. Dann das Temperaturprofil oder **Komfort je Raum** auswählen. Mit **Temperatur überschreiben** gilt für diesen Block der eingetragene Sollwert. Ohne Überschreibung übernimmt der Block die Temperatur des Profils oder die Komforttemperatur des Raums. Für Zeiträume über Mitternacht zwei Blöcke bis 24:00 und ab 00:00 verwenden. Das Raster umfasst 15 Minuten, und der Editor übernimmt vorhandene abweichende Zeiten. **Tage kopieren** ersetzt die ausgewählten Zieltage.
+**Woche** · Auf freier Fläche ziehen, einen Block verschieben oder die Ränder ziehen. Mit **+** einen Block ohne Ziehen anlegen. Im Dialog Anfang und Ende wählen. Wähle das Profil für den oben angezeigten Raum. Bei einem gemeinsamen Zeitplan gelten Änderungen an Beginn und Ende sowie das Löschen eines Blocks für alle zugeordneten Räume. Für Zeiträume über Mitternacht zwei Blöcke bis 24:00 und ab 00:00 verwenden. Das Raster umfasst 15 Minuten, und der Editor übernimmt vorhandene abweichende Zeiten. **Tage kopieren** ersetzt die ausgewählten Zieltage.
 
-**Profile** · Komfort, Eco, Nacht, Abwesend und Frostschutz stehen als bearbeitbare Profile bereit. Eigene Profile lassen sich anlegen, bearbeiten und nach dem Entfernen aller Verwendungen löschen. Die Raumwerte für Komfort und Eco bleiben individuell konfigurierbar.
+**Profile** · Komfort, Eco, Nacht, Abwesend und Frostschutz stehen als bearbeitbare Profile bereit. Eigene Profile lassen sich anlegen, bearbeiten und nach dem Entfernen aller Verwendungen löschen. Die Standardprofile für aktive Blöcke und Pausen sind vor dem Löschen geschützt. Alte Werte mit abweichender Temperatur erscheinen als zusätzliche Profile mit Gerätekennung oder als Blockprofil. Die vorhandenen Helferdaten bleiben lesbar. Neue Zuordnungen stehen unter `ms_room_<Raum-ID>` und haben für diesen Raum Vorrang.
 
 **Temperaturen** · Sollwerte lassen sich mit einer Nachkommastelle eingeben. Mit **−** und **+** änderst du den Sollwert in Schritten von 0,5 Grad. Die Anzeige verwendet das Dezimaltrennzeichen deiner Home-Assistant-Sprache. Gespeichert wird ein Zahlenwert. Bereits gespeicherte Werte mit höherer Genauigkeit werden beim Upgrade übernommen.
 
@@ -79,15 +90,11 @@ Die [Prüfmatrix](docs/testing.md) beschreibt die automatisierten Tests und ihre
 
 ### Feiertags-Zeitplan
 
-![Feiertagseinstellungen mit Sensor, Feiertags-Zeitplan und Profil](docs/holiday-dark.png)
+![Feiertagseinstellungen mit Sensor und Feiertags-Zeitplan](docs/holiday-dark.png)
 
 Unter **Räume → Zahnrad → Feiertag** den **Feiertagssensor** auswählen. Danach kann unter **Feiertags-Zeitplan** ein verfügbarer Zeitplan gewählt werden. Die Liste zeigt die Namen der editierbaren Pläne und die zugeordneten Räume, sofern vorhanden. Jedes Heizgerät und jede Heizgruppe kann einen eigenen Feiertags-Zeitplan verwenden.
 
-Bei aktivem Feiertag übernimmt der gewählte Plan sofort mit dem Zeitblock, der gerade gilt. Sobald das Signal endet, gilt wieder der normale Zeitplan. Für einen Arbeitstag-Sensor **Feiertagssignal umkehren** aktivieren. Dann gilt `off` als Feiertag, auch an arbeitsfreien Wochenendtagen. Ein nicht erreichbarer Sensor oder Feiertags-Zeitplan führt zur normalen Planung. Die Raumübersicht zeigt den aktiven Plan und weist auf fehlende Einstellungen hin.
-
-Unter **Wochentag am Feiertag** kannst du zum Beispiel **Sonntag** wählen. Fällt der Feiertag auf einen Mittwoch, gelten dann am Mittwoch die Sonntagsblöcke zur jeweiligen lokalen Uhrzeit. Die Tagesauswahl bezieht sich auf den gewählten Feiertags-Zeitplan oder auf den normalen Plan, wenn kein eigener Plan gewählt ist. Die Vorgabe **Aktueller Wochentag** übernimmt den tatsächlichen Kalendertag.
-
-Ein optionales **Feiertagsprofil** überschreibt die Solltemperatur während aktiver Feiertagsblöcke. Außerhalb dieser Blöcke gilt Eco. Wenn du den normalen Plan und die Einstellung **Aktueller Wochentag** beibehältst, gilt das Feiertagsprofil ganztägig.
+Bei aktivem Feiertag übernimmt der gewählte Plan sofort mit dem Zeitblock, der gerade gilt. Sobald das Signal endet, gilt wieder der normale Zeitplan. Bei `off`, `unknown`, `unavailable` oder einem fehlenden Feiertagsplan bleibt der normale Plan aktiv. Die Übersicht warnt vor fehlenden Sensoren oder Plänen.
 
 **Urlaub** hat weiterhin Vorrang. Ein Urlaubsprofil kann über einen binären Sensor oder einen Schalter aktiviert werden.
 

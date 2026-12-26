@@ -6,9 +6,6 @@ from pathlib import Path
 import shutil
 import sys
 import tempfile
-from datetime import datetime, time
-from unittest.mock import patch
-from zoneinfo import ZoneInfo
 
 from homeassistant import bootstrap, loader
 from homeassistant.core import HomeAssistant
@@ -87,19 +84,10 @@ async def run(folder, roommind):
         assert list(targets) == [group, bath_trv], targets
         assert targets[group] == {"members": sorted([wall, trv]), "controls": sorted([wall, trv]), "group": True}
         assert owners[wall] == owners[trv] == group
-        from custom_components.modern_schedule import holiday
-
-        zone = ZoneInfo("Europe/Berlin")
-        with patch.object(holiday, "now", return_value=datetime(2026, 12, 16, 10, tzinfo=zone)):
-            day = holiday.project_day(hass, "schedule.qa_sonntag", "sunday")
-        assert day.block and day.data["ms_temperature"] == 21.5
-        assert day.next_event == datetime(2026, 12, 16, 11, tzinfo=zone)
-        # A skipped or repeated wall-clock hour also gets a reevaluation boundary.
-        for current, boundary in (
-            (datetime(2026, 3, 29, 1, 55, tzinfo=zone), datetime(2026, 3, 29, 3, tzinfo=zone)),
-            (datetime(2026, 10, 25, 2, 45, tzinfo=zone), datetime(2026, 10, 25, 2, tzinfo=zone, fold=1)),
-        ):
-            assert holiday._next_event(current, {time(2, 30)}).timestamp() == boundary.timestamp()
+        from custom_components.modern_schedule.profiles import blocks, room_id
+        assert room_id(hass, wall) == room_id(hass, trv) == living.id
+        assert room_id(hass, bath_trv) == bath.id
+        assert list(blocks(hass, "schedule.qa_sonntag")) == [{"ms_temperature": 21.5}]
         print("PASS: RoomMind 2.2.0 rooms and enabled overrides, physical wall thermostat and TRVs, native heating group")
     finally:
         await hass.async_stop()

@@ -1,5 +1,12 @@
 # Prüfmatrix
 
+## 3.0.0
+
+- `npm run build` und `npm test` prüfen TypeScript, Temperaturen, Zeitgrenzen und Ziehen.
+- `node tests/browser.mjs` prüft die Karte über HTTP mit einem simulierten Home-Assistant-Backend. Die Matrix umfasst Raumwechsel, Änderungen an gemeinsamen Plänen, Ladefehler beim Speichern, ausstehende Bestätigung, erneuten Versuch, Browser-Reload, DE/EN, Hilfe, Touch und Karteneditor.
+- `python tests/test_core.py` startet Home Assistant mit temporärer Konfiguration, simulierten Thermostaten und echten Helfern. Der Test prüft Sicherung, Migration, konkurrierende Änderungen, unterschiedliche Raumwerte, Löschschutz, Feiertage, Urlaub, Gruppen und Automationen. Nach dem Beenden startet eine zweite Core-Instanz mit demselben Speicher.
+- `tests/test_roommind.py` prüft mit RoomMind 2.2 die Geräteauswahl, Heizgruppen, Bereichs-IDs und den Zugriff auf native Blöcke. Die genauen Umgebungen und Aufrufe stehen in `.github/workflows/validate.yml`.
+
 ## 2.0.0
 
 - Core 2025.1.0, 2026.12.2 und 2026.12.0b7 mit simulierten Thermostaten. Der Upgrade-Test lädt Zuordnungen aus 1.x, prüft den Erhalt der Sollwerte und verifiziert, dass beide Auswahlhelfer unverändert bleiben. Ein zusätzlicher Test unter Core 2026.12.2 läuft ohne Auswahlhelfer. Die Tests umfassen Raum- und Gruppensteuerung, Kategorien, Automationen, Feiertagspläne, Urlaub und Neustart der Integration.

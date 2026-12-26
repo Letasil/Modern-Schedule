@@ -68,7 +68,7 @@ export async function automate(
       { trigger: "homeassistant", event: "start" },
     ],
     conditions: [],
-    actions: [profile.holiday_helper || profile.holiday_weekday ? sourceAction : action],
+    actions: [profile.holiday_helper ? sourceAction : action],
   };
   const scope = "automation",
     name = profile.category || "Modern-Schedule";

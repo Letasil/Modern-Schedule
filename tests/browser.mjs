@@ -100,10 +100,9 @@ async function check(browser, profile, engine) {
     assert.ok(await allHaveHelp(dialog));
     await checkHelp(dialog, /ausgeblendeten Entitäten/);
     await clickButton("Wohnzimmer Override · climate.wohnzimmer_override", dialog);
-    assert.equal(await dialog.getByLabel("Komfort · °C", { exact: true }).inputValue(), "21,0");
-    await dialog.getByLabel("Komfort · °C", { exact: true }).fill("21,5");
+    assert.equal(await dialog.locator(".temperature").count(), 0);
     await submit();
-    assert.equal(await read(() => fixture.rooms["climate.wohnzimmer_override"].comfort), 21.5);
+    assert.equal(await byButton("Profile").count(), 0);
     assert.doesNotMatch(await card.locator(".rooms").innerText(), /Wohnzimmer/);
     if (touch) {
       await clickButton("Hilfe");
@@ -125,14 +124,8 @@ async function check(browser, profile, engine) {
     await clickButton("Einstellungen · Büro", group);
     assert.match(await dialog.innerText(), /gesamte Heizgruppe/);
     assert.ok(await allHaveHelp(dialog));
-    await checkHelp(dialog, /Standardtemperaturen/);
-    const comfort = dialog.getByLabel("Komfort · °C", { exact: true });
-    const eco = dialog.getByLabel("Eco · °C", { exact: true });
-    assert.equal(await dialog.getByRole("slider").count(), 0);
-    assert.equal(await comfort.inputValue(), "22,0");
-    await click(dialog.getByRole("button", { name: /Erhöht den Sollwert/ }).first());
-    assert.equal(await comfort.inputValue(), "22,5");
-    await eco.fill("18,5");
+    await checkHelp(dialog, /Zeitplan/);
+    assert.equal(await dialog.locator(".temperature").count(), 0);
     const holidaySensor = dialog.getByLabel("Feiertagssensor", { exact: true });
     const holidaySchedule = dialog.getByLabel("Feiertags-Zeitplan", { exact: true });
     const holidayWeekday = dialog.getByLabel("Wochentag am Feiertag", { exact: true });
@@ -140,9 +133,9 @@ async function check(browser, profile, engine) {
     const holidayPriority = dialog.getByLabel("Feiertagspriorität", { exact: true });
     assert.equal(await holidaySchedule.count(), 0);
     await holidaySensor.selectOption("binary_sensor.arbeitstag");
-    assert.equal(await holidayWeekday.inputValue(), "");
-    assert.equal(await holidayWeekday.locator("option").count(), 8);
-    await click(dialog.getByRole("checkbox", { name: "Feiertagssignal umkehren", exact: true }));
+    assert.equal(await holidayWeekday.count(), 0);
+    assert.equal(await holidayProfile.count(), 0);
+    assert.equal(await dialog.getByRole("checkbox", { name: "Feiertagssignal umkehren" }).count(), 0);
     assert.equal(await holidaySchedule.locator("option[value=empfang]").textContent(), "Empfang · Empfang");
     assert.equal(await holidaySchedule.locator("option[value=read_only]").count(), 0);
     assert.equal(await holidayPriority.count(), 0);
@@ -151,33 +144,17 @@ async function check(browser, profile, engine) {
     assert.match(await tooltip().innerText(), /der Feiertag endet oder der Zeitplan fehlt/);
     await clickButton("Hilfe", dialog);
     await holidaySchedule.selectOption("feiertag_buero");
-    await holidayWeekday.selectOption("sunday");
-    await holidayProfile.selectOption("night");
     assert.doesNotMatch(await dialog.innerText(), /Priorität/i);
     assert.ok(await allHaveHelp(dialog));
     await submit();
     const saved = await read(() => fixture.rooms["climate.heizgruppe_buero"]);
     assert.equal(saved.helper, "buero");
-    assert.equal(saved.comfort, 22.5);
-    assert.equal(saved.eco, 18.5);
-    assert.equal(saved.holiday_inverted, true);
+    for (const key of ["comfort","eco","holiday_inverted","holiday_weekday","holiday_profile"]) assert.ok(!(key in saved));
     assert.equal(saved.holiday, "binary_sensor.arbeitstag");
     assert.equal(saved.holiday_helper, "feiertag_buero");
-    assert.equal(saved.holiday_weekday, "sunday");
-    assert.equal(saved.holiday_profile, "night");
     assert.ok(!Object.keys(saved).some(key => key.includes("priority")));
-    assert.match(await group.innerText(), /Nacht/);
     const summary = group.locator(".summary");
-    assert.match(await summary.innerText(), /Feiertag · Büro Feiertag · Sonntag/);
-    await read(() => {
-      fixture.holidayDays["climate.heizgruppe_buero"].state = "off";
-      fixture.publishHolidayDays();
-    });
-    await summary.getByText(/Eco/).waitFor();
-    await read(() => {
-      fixture.holidayDays["climate.heizgruppe_buero"].state = "on";
-      fixture.publishHolidayDays();
-    });
+    assert.match(await summary.innerText(), /Feiertag · Büro Feiertag/);
     await click(summary);
     assert.equal(await card.locator(".plans").inputValue(), "feiertag_buero");
     await clickButton("Räume");
@@ -188,7 +165,7 @@ async function check(browser, profile, engine) {
     }, [id, value]);
     const workday = await read(() => fixture.states["binary_sensor.arbeitstag"]);
     const alternate = await read(() => fixture.states["schedule.feiertag_buero"]);
-    await publishState("binary_sensor.arbeitstag", { ...workday, state: "on" });
+    await publishState("binary_sensor.arbeitstag", { ...workday, state: "off" });
     await summary.getByText(/Wochentags · Büro/).waitFor();
     assert.doesNotMatch(await summary.innerText(), /Sonntag/);
     await publishState("binary_sensor.arbeitstag", null);
@@ -211,18 +188,16 @@ async function check(browser, profile, engine) {
     assert.ok(trigger.entity_id.includes("schedule.feiertag_buero"));
     await clickButton("Einstellungen · Büro", group);
     await holidaySchedule.selectOption("");
-    assert.equal(await holidayWeekday.inputValue(), "sunday");
     await submit();
-    await summary.getByText(/Feiertag · Wochentags · Büro · Sonntag/).waitFor();
+    await summary.getByText(/Wochentags · Büro/).waitFor();
     assert.ok(await read(() => fixture.rooms["climate.buero"]));
     assert.ok(await read(() => Object.keys(fixture.automations).some((key) => key.endsWith("/modern_schedule_heizgruppe_buero"))));
 
     const hallway = card.locator("article").filter({ hasText: "Heizgruppe · Flur" });
     await clickButton("Einstellungen · Flur", hallway);
     await dialog.getByLabel("Zeitplan", { exact: true }).selectOption("empfang");
-    await dialog.getByLabel("Komfort · °C", { exact: true }).fill("20,5");
     await submit();
-    assert.equal(await read(() => fixture.rooms["group.flur"].comfort), 20.5);
+    assert.equal(await read(() => fixture.rooms["group.flur"].helper), "empfang");
     assert.ok(await read(() => Object.keys(fixture.automations).some((key) => key.endsWith("/modern_schedule_group.flur"))));
 
     await clickButton("Neu");
@@ -234,38 +209,23 @@ async function check(browser, profile, engine) {
     const monday = week.locator(".row").first();
     await click(monday.getByRole("button", { name: /Montag/ }));
     assert.ok(await allHaveHelp(dialog));
-    await checkHelp(dialog, /Ein eigener Sollwert/);
+    await checkHelp(dialog, /ausgewählten Raum/);
     const profileSelect = dialog.getByLabel("Temperaturprofil", { exact: true });
-    assert.doesNotMatch(await dialog.innerText(), /Priorität/i);
-    const override = dialog.getByRole("checkbox", { name: "Temperatur überschreiben" });
-    const custom = dialog.getByLabel("Temperatur · °C", { exact: true });
+    assert.equal(await dialog.locator(".temperature, input[type=checkbox]").count(), 0);
     await profileSelect.selectOption("comfort");
-    assert.equal(await custom.inputValue(), "22,0");
-    await click(override);
-    await custom.fill("21,5");
     await submit();
-    assert.match(await monday.innerText(), /Komfort · 21,5 °C/);
+    assert.match(await monday.innerText(), /Komfort · 22,0 °C/);
     const blockData = () => read(() => fixture.helpers.find((item) => item.name === "Dezimalplan").monday[0].data);
-    assert.deepEqual(await blockData(), { ms_profile: "comfort", ms_temperature: 21.5 });
+    assert.deepEqual(await blockData(), { ms_room_buero: "comfort" });
+    const roomSelect = card.getByLabel("Räume", { exact: true });
+    await roomSelect.selectOption("empfang");
     await click(monday.locator(".block"));
-    assert.equal(await custom.inputValue(), "21,5");
-    assert.equal(await profileSelect.inputValue(), "comfort");
     await profileSelect.selectOption("night");
-    assert.equal(await custom.inputValue(), "21,5");
-    await profileSelect.selectOption("comfort");
     await submit();
-    assert.deepEqual(await blockData(), { ms_profile: "comfort", ms_temperature: 21.5 });
-    await click(monday.locator(".block"));
-    await click(override);
-    assert.equal(await custom.inputValue(), "22,0");
-    await submit();
-    assert.deepEqual(await blockData(), { ms_profile: "comfort" });
-    await click(monday.locator(".block"));
-    await click(override);
-    assert.equal(await dialog.getByRole("slider").count(), 0);
-    await custom.fill("20,5");
-    await submit();
-    assert.match(await monday.innerText(), /20,5 °C/);
+    assert.deepEqual(await blockData(), { ms_room_buero: "comfort", ms_room_empfang: "night" });
+    assert.match(await monday.innerText(), /Nacht · 19,0 °C/);
+    await roomSelect.selectOption("buero");
+    assert.match(await monday.innerText(), /Komfort · 22,0 °C/);
 
     if (!touch) {
       const { x, y, width, height } = await monday.locator(".track").boundingBox();
@@ -283,7 +243,7 @@ async function check(browser, profile, engine) {
     await checkHelp(dialog, /ersetzt deren Inhalt/);
     await clickButton("Wochenende", dialog);
     await submit();
-    assert.equal(await read(() => fixture.helpers.find((p) => p.name === "Dezimalplan").saturday[0].data.ms_temperature),20.5);
+    assert.equal(await read(() => fixture.helpers.find((p) => p.name === "Dezimalplan").saturday[0].data.ms_room_empfang),"night");
     await read(() => {
       const plan = fixture.helpers.find(p => p.name === "Dezimalplan");
       Object.assign(plan.monday[0].data, { ms_priority: "Old", external: "keep" });
@@ -295,7 +255,7 @@ async function check(browser, profile, engine) {
     await dialog.getByLabel("Name", { exact: true }).fill("Dezimalkopie");
     await submit();
     const copied = await read(() => fixture.helpers.find(p => p.name === "Dezimalkopie").monday[0].data);
-    assert.equal(copied.ms_temperature, 20.5);
+    assert.equal(copied.ms_room_buero, "comfort");
     assert.equal(copied.external, "keep");
     assert.ok(!("ms_priority" in copied));
     await clickButton("Umbenennen");
@@ -320,6 +280,7 @@ async function check(browser, profile, engine) {
       assert.equal(await toggle.getAttribute("aria-expanded"),"false");
     };
     await verifyHelp(card);
+    await card.locator(".plans").selectOption("buero");
     await clickButton("Profile");
     assert.ok(await allHaveHelp(card));
     await clickButton("Profile");
@@ -330,8 +291,8 @@ async function check(browser, profile, engine) {
     await dialog.getByLabel("Temperatur · °C", { exact: true }).fill("19,7");
     await submit();
     await byButton("Genau · 19,7 °C").waitFor();
-    assert.equal(await read(() => Object.values(fixture.presets).find((p) => p.name === "Genau").temperature),19.7);
-    const presetId = await read(() => Object.keys(fixture.presets).find((key) => fixture.presets[key].name === "Genau"));
+    assert.equal(await read(() => Object.values(fixture.books.buero).find((p) => p.name === "Genau").temperature),19.7);
+    const presetId = await read(() => Object.keys(fixture.books.buero).find((key) => fixture.books.buero[key].name === "Genau"));
     await clickButton("Profil anlegen");
     await dialog.getByLabel("Name", { exact: true }).fill("Zweites Profil");
     await submit();
@@ -341,8 +302,20 @@ async function check(browser, profile, engine) {
     await checkHelp(dialog, /Bearbeitet den Namen und Sollwert/);
     await dialog.getByLabel("Name", { exact: true }).fill("Genau bearbeitet");
     await dialog.getByLabel("Temperatur · °C", { exact: true }).fill("20,2");
-    await submit();
-    assert.deepEqual(await read((id) => fixture.presets[id], presetId), { name: "Genau bearbeitet", temperature: 20.2 });
+    await read(() => fixture.fail = true);
+    await clickButton("Speichern", dialog);
+    await dialog.getByText("offline").waitFor();
+    assert.equal(await dialog.getByLabel("Temperatur · °C", {exact:true}).inputValue(), "20,2");
+    await read(() => {
+      fixture.fail = false;
+      fixture.pending = new Promise(resolve => fixture.release = resolve);
+    });
+    await clickButton("Speichern", dialog);
+    await dialog.locator("form[inert]").waitFor();
+    assert.ok(await dialog.isVisible());
+    await read(() => fixture.release());
+    await formDone();
+    assert.deepEqual(await read((id) => fixture.books.buero[id], presetId), { name: "Genau bearbeitet", temperature: 20.2 });
     await clickButton("Genau bearbeitet · 20,2 °C");
     await clickButton("Löschen", dialog);
     await formDone();
@@ -355,6 +328,15 @@ async function check(browser, profile, engine) {
     await formDone();
     assert.doesNotMatch(await card.innerText(), /Priorität|Profilhelfer/i);
 
+    for (const [room, temp] of [["buero","22,5"],["empfang","19,0"]]) {
+      await roomSelect.selectOption(room);
+      await clickButton("Komfort · 22,0 °C");
+      await dialog.getByLabel("Temperatur · °C", {exact:true}).fill(temp);
+      await submit();
+      await byButton("Komfort · " + temp + " °C").waitFor();
+    }
+    await roomSelect.selectOption("buero");
+    await byButton("Komfort · 22,5 °C").waitFor();
     await read(() => {
       const editor=fixture.card.constructor.getConfigElement();
       editor.setConfig({type:"custom:modern-schedule",mode:"dashboard",legacy_option:"kept"});
@@ -400,17 +382,23 @@ async function check(browser, profile, engine) {
     assert.equal(await byButton("Assign").count(), 0);
     await clickButton("Settings · Büro", group);
     await dialog.getByLabel("Controlling thermostat", { exact: true }).waitFor();
-    assert.equal(await dialog.getByLabel("Comfort · °C", { exact: true }).inputValue(), "22.5");
-    assert.equal(await dialog.getByLabel("Weekday to use on holidays", { exact: true }).locator("option:checked").textContent(), "Sunday");
+    assert.equal(await dialog.locator(".temperature").count(), 0);
     await clickButton("Help", dialog);
-    const holidayProfileEn = dialog.getByLabel("Holiday temperature profile", { exact: true });
-    await click(holidayProfileEn);
-    assert.match(await tooltip().innerText(), /regular schedule and current weekday/);
+    await click(dialog.getByLabel("Holiday schedule", { exact: true }));
+    assert.match(await tooltip().innerText(), /regular schedule takes over/);
     await click(dialog.getByRole("button", { name: /Closes the dialog/ }));
     await formDone();
+    await click(group.locator(".summary"));
     await clickButton("Profiles");
     assert.doesNotMatch(await card.innerText(), /priority|profile helper/i);
     await card.getByRole("heading", { name: "Temperature profiles" }).waitFor();
+
+    await page.reload();
+    await clickButton("Einstellungen · Büro", group);
+    await clickButton("Profile", dialog);
+    await byButton("Komfort · 22,5 °C").waitFor();
+    await roomSelect.selectOption("empfang");
+    await byButton("Komfort · 19,0 °C").waitFor();
     assert.deepEqual(errors,[]);
     console.log(`PASS: ${engine} ${profile} · HTTP profile CRUD, independent settings, contextual help, schedules, card editor and DE/EN localization`);
   } catch (error) {
