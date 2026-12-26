@@ -1201,11 +1201,11 @@ class Schedule extends LitElement {
             </p>
             ${this.savedTargets().length ? this.button("savedTargets", t.savedTargets, () => this.show("savedTargets")) : nothing}
             ` : nothing}
-            <nav>
+            ${this.mode === "dashboard" ? nothing : html`<nav>
               ${[
                 ["dashboard", t.rooms, "rooms"],
                 ["week", t.week, "week"],
-                ...(this.mode !== "dashboard" && this.currentRoom ? [["profiles", t.profiles, "profiles"]] : []),
+                ...(room ? [["profiles", t.profiles, "profiles"]] : []),
               ].map(
                 ([key, text, hint]) =>
                   html`<button
@@ -1218,7 +1218,7 @@ class Schedule extends LitElement {
                     ${text}
                   </button>`,
               )}
-            </nav>
+            </nav>`}
             ${
               this.mode === "dashboard"
                 ? this.dashboard()

@@ -1,5 +1,9 @@
 # Prüfmatrix
 
+## 3.0.2
+
+Der Browsertest prüft die Überschrift und die Trennlinie der Übersicht, das Fehlen der Navigationsleiste und die drei Schaltflächen im geöffneten Raum. Er wechselt über **Räume** zurück zur Übersicht und öffnet einen anderen Raum.
+
 ## 3.0.1
 
 Der Browsertest öffnet Räume über ihre Karten und prüft die reduzierte Übersicht, die Raumüberschrift, Gerätenamen sowie die Navigation ohne Raum-Dropdown. Zwei Räume verwenden denselben Zeitplan mit verschiedenen Profilen. Die Eco-Anzeige wird mit einem migrierten Gerätestandard, einer Profiländerung und beiden Sprachformaten geprüft.

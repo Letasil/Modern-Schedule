@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.2
+
+Die Raumübersicht zeigt die Raumkarten direkt unter der Überschrift **Modern-Schedule** und der Trennlinie. Die Schaltflächen **Räume** und **Woche** entfallen dort.
+
+Öffne eine Raumkarte, um den zugehörigen Wochenplan zu sehen. Im geöffneten Raum bleiben **Räume**, **Woche** und **Profile** verfügbar. Zeitpläne und Temperatureinstellungen bleiben unverändert.
+
+Nach dem Update Home Assistant neu starten, die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.2` aktualisieren und die Karte neu laden.
+
 ## 3.0.1
 
 ### Übersicht und Raumansicht

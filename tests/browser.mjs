@@ -99,7 +99,13 @@ async function check(browser, profile, engine) {
     const header = card.locator("header > span");
     const noRoomDropdown = async () => assert.equal(await card.getByLabel("Räume", {exact:true}).count(), 0);
     const openRoom = async (id) => {
-      await clickButton("Räume");
+      if (await card.locator(".week").count() || await byButton("Profile").count()) {
+        await clickButton("Räume");
+      }
+      assert.equal(await card.locator("nav").count(), 0);
+      assert.equal(await byButton("Räume").count(), 0);
+      assert.equal(await byButton("Woche").count(), 0);
+      assert.equal(await card.locator("header").evaluate(el => getComputedStyle(el).borderBottomStyle), "solid");
       assert.equal(await header.innerText(), "Modern-Schedule");
       assert.equal(await card.locator(".plans, .assigned").count(), 0);
       assert.equal(await byButton("Neu").count(), 0);
@@ -107,6 +113,7 @@ async function check(browser, profile, engine) {
       const name = id === "buero" ? "Büro" : "Empfang";
       await click(card.locator("article").filter({has: page.getByRole("heading", { name, exact: true })}).locator(".summary"));
       assert.equal(await header.innerText(), "Modern-Schedule · " + name);
+      assert.deepEqual(await card.locator("nav button").allInnerTexts(), ["Räume", "Woche", "Profile"]);
       await noRoomDropdown();
       assert.doesNotMatch(await card.locator(".assigned").innerText(), /climate\.|group\./);
     };
@@ -414,6 +421,7 @@ async function check(browser, profile, engine) {
     await click(dialog.getByRole("button", { name: /Closes the dialog/ }));
     await formDone();
     await clickButton("Rooms");
+    assert.equal(await card.locator("nav").count(), 0);
     assert.equal(await byButton("Assign").count(), 0);
     await clickButton("Settings · Büro", group);
     await dialog.getByLabel("Controlling thermostat", { exact: true }).waitFor();
