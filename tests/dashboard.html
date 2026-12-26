@@ -201,8 +201,13 @@
     const books = JSON.parse(sessionStorage.getItem("books") || "null") ||
       Object.fromEntries([...new Set([...Object.keys(rooms), ...Object.keys(targets)].map(id => entities[id]?.area_id || id))]
         .map(room => [room, structuredClone(presets)]));
-    const defaults = { "climate.empfang": { eco: "legacyEco" } };
-    books.empfang.legacyEco = { name: "Eco Empfang", temperature: 16.5 };
+    const defaults = JSON.parse(sessionStorage.getItem("defaults") || "null") ||
+      { "climate.empfang": { eco: "default:eco:16.5" } };
+    if (!sessionStorage.getItem("books")) {
+      books.empfang["default:eco:16.5"] = { name: "Eco · Standard", temperature: 16.5 };
+      books.buero.office = { name: "Normal Büro", temperature: 20 };
+      books.empfang.reception = { name: "Normal Empfang", temperature: 20.5 };
+    }
     window.fixture = { helpers, rooms, books, states, targets, automations, card };
     card.hass = {
       states,
@@ -247,6 +252,12 @@
             if (arg.presets) {
               if (fixture.fail) throw Error("offline");
               if (fixture.pending) await fixture.pending;
+              if (arg.reset_default) {
+                if (arg.room !== "empfang" || arg.reset_default !== defaults["climate.empfang"].eco)
+                  throw Error("Wrong room or default");
+                defaults["climate.empfang"].eco = "eco";
+                sessionStorage.setItem("defaults", JSON.stringify(defaults));
+              }
               books[arg.room] = structuredClone(arg.presets);
               sessionStorage.setItem("books", JSON.stringify(books));
             }

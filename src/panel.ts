@@ -87,6 +87,9 @@ const labels = {
     unlinkBeforeDeleting: "Zuerst die Gerätezuordnungen lösen.",
     selectDays: "Zieltage auswählen",
     profileInUse: "Profil noch in Verwendung",
+    resetDefault: (current: string, replacement: string) =>
+      `„${current}“ ist als Standard hinterlegt. Nach dem Löschen gilt stattdessen „${replacement}“. Profil löschen?`,
+    protectedProfile: "Dieses Basisprofil wird als Standard benötigt. Du kannst es umbenennen oder die Temperatur ändern.",
     invalidProfileName: "Profilname fehlt oder ist bereits vorhanden.",
     alreadyAssignedArea: "Das Gerät hat bereits einen Bereich.",
     deviceChanged: "Gerät geändert. Bitte neu öffnen.",
@@ -165,6 +168,9 @@ const labels = {
     unlinkBeforeDeleting: "Unlink the device assignments first.",
     selectDays: "Select the days to copy to",
     profileInUse: "The profile is still in use",
+    resetDefault: (current: string, replacement: string) =>
+      `“${current}” is a default. Deleting it will switch the default to “${replacement}”. Delete this profile?`,
+    protectedProfile: "This base profile is required as a default. You can rename it or change its temperature.",
     invalidProfileName: "Enter a unique profile name.",
     alreadyAssignedArea: "The device already has an area.",
     deviceChanged: "The device has changed. Reopen this dialog.",
@@ -427,7 +433,10 @@ class Schedule extends LitElement {
       }
       if (draft?.kind !== "preset") await this.refresh();
     } catch (e) {
-      if (this.draft?.kind === "preset") delete this.draft.remove;
+      if (this.draft?.kind === "preset") {
+        delete this.draft.remove;
+        delete this.draft.confirmReset;
+      }
       this.fail(e);
     } finally {
       this.busy = false;
@@ -739,6 +748,11 @@ class Schedule extends LitElement {
     const { id, ...current } = await this.fresh(plan);
     await this.ws("schedule/update", this.schedulePayload({ ...current, ...patch, schedule_id: id }));
   }
+  defaultRole(d: Data) {
+    return ["comfort", "eco"].find(role => d.key?.startsWith("default:" + role + ":") &&
+      Object.entries(this.defaults).some(([id, roles]) =>
+        this.roomKey(id) === d.room && roles[role] === d.key));
+  }
   async save() {
     const t = this.t;
     const d = this.draft!,
@@ -778,19 +792,24 @@ class Schedule extends LitElement {
       const next: Data = { ...d.previous };
       if (d.room !== this.currentRoom) throw Error(t.targetChanged);
       if (d.remove) {
-        if (["comfort", "eco"].includes(d.key) || Object.entries(this.rooms).some(([id, p]) =>
-          this.roomKey(id) === d.room && (p.vacation_profile === d.key || Object.values(this.defaults[id] || {}).includes(d.key))
-        )) throw Error(t.profileInUse);
-        if (
-          (await this.ws("schedule/list")).some((s: Data) =>
-            days.some((day) =>
-              s[day]?.some((b: Data) => b.data?.["ms_room_" + d.room] === d.key ||
-                (this.planProfiles(s.id).some(([id]) => this.roomKey(id) === d.room)
-                  && this.reference(b.data || {}, d.room, this.defaultKey(d.room, s.id)) === d.key)),
-            ),
-          )
-        )
-          throw Error(t.profileInUse);
+        if (["comfort", "eco"].includes(d.key)) throw Error(t.protectedProfile);
+        const assigned = Object.entries(this.rooms).filter(([id]) => this.roomKey(id) === d.room);
+        const vacation = assigned.find(([, p]) => p.vacation_profile === d.key);
+        if (vacation) throw Error([t.profileInUse, t.vacation, this.name(vacation[0])].join(" · "));
+        for (const schedule of await this.ws("schedule/list")) {
+          const linked = assigned.some(([, p]) => p.helper === schedule.id || p.holiday_helper === schedule.id);
+          for (const day of days) {
+            // Unlabelled blocks inherit the replacement default after confirmation.
+            const block = schedule[day]?.find((b: Data) =>
+              b.data?.["ms_room_" + d.room] === d.key ||
+              (linked && this.reference(b.data || {}, d.room, "comfort") === d.key));
+            if (block) throw Error([t.profileInUse, schedule.name, this.weekdayLabel(day),
+              block.from.slice(0, 5) + "–" + block.to.slice(0, 5)].join(" · "));
+          }
+        }
+        if (this.defaultRole(d) && !d.confirmReset) {
+          throw Error(t.targetChanged);
+        }
         delete next[d.key];
       } else {
         const name = d.name.trim();
@@ -812,9 +831,11 @@ class Schedule extends LitElement {
       }
       const saved = await this.ws("modern_schedule/settings", {
         room: d.room, presets: next, previous: d.previous,
+        ...(d.remove && d.confirmReset ? { reset_default: d.key } : {}),
       });
       this.revision++;
       this.books = saved.room_presets;
+      this.defaults = saved.defaults;
       this.mode = "profiles";
       return;
     }
@@ -1007,15 +1028,27 @@ class Schedule extends LitElement {
           </div>
           ${dayOptions.map(([k, name]) => html`<label class="check"><input type="checkbox" data-help=${this.tip("day")} aria-description=${this.tip("day")} .checked=${d.targets.includes(k)} @change=${(e: any) => (d.targets = e.target.checked ? [...d.targets, k] : d.targets.filter((x: string) => x !== k))} />${name}</label>`)}
           <p>${t.replaceDays}</p>`;
-      case "preset":
+      case "preset": {
+        const role = this.defaultRole(d);
+        if (d.confirmReset && role) {
+          const label = (p: Data) => p.name + " · " + this.format(p.temperature) + " " + this.unit;
+          return html`<p>${t.resetDefault(label(d.previous[d.key]), label(d.previous[role]))}</p>`;
+        }
         return html`${this.field("name", t.name)}${this.field("temperature", t.temperature + " · " + this.unit, "number")}${
           d.key
             ? this.button("removePreset", t.remove, () => {
+                if (role) {
+                  d.confirmReset = true;
+                  this.error = "";
+                  this.requestUpdate();
+                  return;
+                }
                 d.remove = true;
                 this.run(() => this.save());
               })
             : nothing
         }`;
+      }
       case "remove":
         return html`<p>${t.confirmDelete(d.plan.name)}</p>`;
       case "legacy":
@@ -1238,6 +1271,7 @@ class Schedule extends LitElement {
                 ? html`<form ?inert=${this.busy}
                     @submit=${(e: Event) => {
                       e.preventDefault();
+                      if (d.confirmReset) d.remove = true;
                       this.run(() => this.save());
                     }}
                   >
@@ -1250,9 +1284,9 @@ class Schedule extends LitElement {
                     <p role="alert">${this.error}</p>
                     ${d.kind === "savedTargets" ? nothing : html`<footer>
                       <button class="primary" ?disabled=${this.busy}
-                        data-help=${this.tip(d.kind === "remove" ? "removePlan" : d.kind === "legacy" ? "unlinkLegacy" : "save")}
-                        aria-description=${this.tip(d.kind === "remove" ? "removePlan" : d.kind === "legacy" ? "unlinkLegacy" : "save")}>
-                        ${d.kind === "remove" ? t.remove : t.save}
+                        data-help=${this.tip(d.confirmReset ? "removePreset" : d.kind === "remove" ? "removePlan" : d.kind === "legacy" ? "unlinkLegacy" : "save")}
+                        aria-description=${this.tip(d.confirmReset ? "removePreset" : d.kind === "remove" ? "removePlan" : d.kind === "legacy" ? "unlinkLegacy" : "save")}>
+                        ${d.kind === "remove" || d.confirmReset ? t.remove : t.save}
                       </button>
                     </footer>`}
                     ${this.tooltip()}

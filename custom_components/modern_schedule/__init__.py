@@ -17,7 +17,7 @@ from homeassistant.helpers import config_validation as cv, device_registry as dr
 
 
 from .heating import resolve_targets, signature, visible_targets
-from .profiles import blocks, import_value, initial, migrate, reference, room_id, validate
+from .profiles import add_unique, blocks, import_value, initial, migrate, reference, room_id, validate
 
 
 DOMAIN = "modern_schedule"
@@ -106,17 +106,37 @@ class Controller:
     def presets(self, room):
         return self.entry.options["room_presets"].get(room) or initial(self.hass)
 
+    def archived(self, room):
+        return self.entry.options["archived_imports"].get(room, {})
+
     def store(self, room, items, **changes):
         options = self.entry.options
         rooms = {**options["room_presets"], room: items}
-        self.hass.config_entries.async_update_entry(self.entry, options={**options, **changes, "room_presets": rooms})
+        archives = dict(options["archived_imports"])
+        if room in archives:
+            archives[room] = {k: v for k, v in archives[room].items() if k not in items}
+        self.hass.config_entries.async_update_entry(self.entry, options={
+            **options, **changes, "room_presets": rooms, "archived_imports": archives,
+        })
 
-    def used(self, room):
+    def visible_presets(self, room):
+        items = self.presets(room)
+        archived = self.archived(room)
+        if not archived:
+            return items
+        # A newly assigned native helper can still reference an archived local copy.
+        visible = dict(items)
+        for key in sorted(archived.keys() & self.used(room)):
+            add_unique(visible, key, **archived[key])
+        return visible
+
+    def used(self, room, *, include_defaults=True):
         keys = {"comfort", "eco"}
         helpers = set()
         for climate, profile in self.profiles.items():
             if room_id(self.hass, climate) == room:
-                keys.update(self.entry.options["defaults"].get(climate, {}).values())
+                if include_defaults:
+                    keys.update(self.entry.options["defaults"].get(climate, {}).values())
                 keys.add(profile.get("vacation_profile"))
                 helpers.update((profile["helper"], profile.get("holiday_helper")))
         for helper, entity in schedule_entities(self.hass).items():
@@ -224,6 +244,8 @@ class Controller:
                 return
         else:
             key = defaults.get("eco", "eco")
+        if isinstance(key, str) and key not in items and key in self.archived(room):
+            return self.archived(room)[key]["temperature"]
         if not isinstance(key, str) or key not in items:
             LOG.warning("Unknown profile %s for %s", key, climate)
             return
@@ -283,7 +305,7 @@ async def configure(hass, connection, msg):
     climate, p = msg["climate"], msg["profile"]
     values = dict(ctl.profiles)
     room = room_id(hass, climate)
-    items = dict(ctl.presets(room))
+    items = dict(ctl.visible_presets(room))
     try:
         if values.get(climate) != msg["previous"]:
             raise ValueError("Raum wurde inzwischen geändert. Ansicht aktualisieren.")
@@ -309,7 +331,10 @@ async def configure(hass, connection, msg):
                     raise ValueError("Unzulässiger Sensor")
             for plan in (helper, ctl.schedule_entity(holiday_helper)):
                 for data in blocks(hass, plan):
-                    if import_value(items, data, room) not in items:
+                    key = import_value(items, data, room)
+                    if key not in items and key in ctl.archived(room):
+                        add_unique(items, key, **ctl.archived(room)[key])
+                    if key not in items:
                         raise ValueError("Fehlendes Raumprofil / Missing room profile")
             values[climate] = p
     except (ValueError, KeyError, TypeError) as exc:
@@ -323,7 +348,8 @@ async def configure(hass, connection, msg):
 
 
 @ws.websocket_command({vol.Required("type"): DOMAIN + "/settings",
-    vol.Optional("room"): str, vol.Optional("presets"): dict, vol.Optional("previous"): dict})
+    vol.Optional("room"): str, vol.Optional("presets"): dict, vol.Optional("previous"): dict,
+    vol.Optional("reset_default"): str})
 @ws.require_admin
 @ws.async_response
 async def settings(hass, connection, msg):
@@ -335,15 +361,40 @@ async def settings(hass, connection, msg):
     rooms = {room_id(hass, climate) for climate in targets}
     if "presets" in msg:
         room = msg.get("room")
-        if room not in rooms or msg.get("previous") != ctl.presets(room):
+        if room not in rooms or msg.get("previous") != ctl.visible_presets(room):
             connection.send_error(msg["id"], "conflict", "Profile neu laden / Reload profiles")
             return
         proposed = msg["presets"]
         affected = [c for c in targets if room_id(hass, c) == room]
         try:
             validate(proposed)
-            removed = set(ctl.presets(room)) - proposed.keys()
-            if removed and removed & ctl.used(room):
+            previous = msg["previous"]
+            removed = set(previous) - proposed.keys()
+            defaults = dict(ctl.entry.options["defaults"])
+            reset = msg.get("reset_default")
+            if reset is not None:
+                # A confirmed deletion may redirect implicit defaults only. Never
+                # change a native block, vacation override, or another room.
+                if (not reset.startswith(("default:comfort:", "default:eco:"))
+                        or removed != {reset} or proposed != {k: v for k, v in previous.items() if k != reset}):
+                    raise ValueError
+            if removed and removed & ctl.used(room, include_defaults=reset is None):
+                raise ValueError
+            for climate, roles in defaults.items():
+                if room_id(hass, climate) != room:
+                    continue
+                updated = dict(roles)
+                for role, key in roles.items():
+                    if key in removed:
+                        if role not in ("comfort", "eco") or role not in proposed:
+                            raise ValueError
+                        updated[role] = role
+                        for entity in ctl.controls_for(climate):
+                            state = hass.states.get(entity)
+                            if state and state.state not in MISSING:
+                                bounded(proposed[role]["temperature"], state.attributes, "min_temp", "max_temp")
+                defaults[climate] = updated
+            if ctl.archived(room).keys() & (proposed.keys() - previous.keys()):
                 raise ValueError
             for key, item in proposed.items():
                 if item["temperature"] == msg["previous"].get(key, {}).get("temperature"):
@@ -356,13 +407,13 @@ async def settings(hass, connection, msg):
         except (ValueError, KeyError, TypeError, OverflowError):
             connection.send_error(msg["id"], "invalid", "Profil ungültig oder in Verwendung / Invalid profile or in use")
             return
-        ctl.store(room, proposed)
+        ctl.store(room, proposed, defaults=defaults)
         # A slow or offline thermostat must not delay the save acknowledgement.
         for climate in affected:
             if climate in ctl.profiles:
                 hass.async_create_task(ctl.apply(climate))
     connection.send_result(msg["id"], {
-        "room_presets": {room: ctl.presets(room) for room in rooms},
+        "room_presets": {room: ctl.visible_presets(room) for room in rooms},
         "defaults": ctl.entry.options["defaults"], "entities": schedule_entities(hass),
         "targets": ctl.visible[0]})
 
@@ -401,7 +452,7 @@ async def async_setup(hass, config):
 async def async_setup_entry(hass, entry):
     await migrate(hass, entry)
     ctl = Controller(hass, entry)
-    await panel_custom.async_register_panel(hass, frontend_url_path="modern-schedule", webcomponent_name="modern-schedule-panel", sidebar_title="Modern-Schedule", sidebar_icon="mdi:calendar-clock", module_url="/modern_schedule_assets/panel.js?v=3.0.2", require_admin=True)
+    await panel_custom.async_register_panel(hass, frontend_url_path="modern-schedule", webcomponent_name="modern-schedule-panel", sidebar_title="Modern-Schedule", sidebar_icon="mdi:calendar-clock", module_url="/modern_schedule_assets/panel.js?v=3.0.3", require_admin=True)
     hass.data[DOMAIN] = ctl
     ctl.watch()
 

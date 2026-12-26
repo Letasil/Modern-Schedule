@@ -1,5 +1,6 @@
 """Run directly inside a Home Assistant Core 2025.1 environment."""
 import asyncio
+import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -36,7 +37,7 @@ async def run(folder):
     (folder/"automations.yaml").write_text("[]\n")
     hass = HomeAssistant(str(folder))
     loader.async_setup(hass)
-    port = 18485
+    port = int(os.environ.get("MS_TEST_PORT", "18485"))
     conf = {"homeassistant":{"latitude":52,"longitude":13,"elevation":30,"time_zone":"Europe/Berlin","unit_system":"metric","country":"DE"},
             "http":{"server_host":"127.0.0.1","server_port":port},"frontend":{},"automation":[],
             "input_select":{"heizprofil":{"name":"Heizprofil","options":["Komfort","Eco","Nacht","Urlaub"]},"prioritaet":{"name":"Priorität","options":["Normal","Hoch"]}}}
@@ -156,6 +157,7 @@ async def run(folder):
                 await ws("modern_schedule/settings",False,room=room,previous=original,presets=linked)
                 legacy = {**p, "priority_entity": "input_select.prioritaet", "priority": "Hoch",
                           "holiday_priority": "Hoch", "vacation_priority": "Hoch"}
+                linked["officeOnly"] = {"name":"Normal Büro", "temperature":20}
                 old = {"profiles": {eid: {**legacy, "comfort":22, "eco":18, "holiday_inverted":True,
                                            "holiday_weekday":"sunday", "holiday_profile":"night"},
                                     second: {**other, "comfort":21, "eco":16}}, "presets": linked}
@@ -167,7 +169,8 @@ async def run(folder):
                 assert "presets" not in entry.options
                 assert "legacy:24" in entry.options["room_presets"][room2]
                 books = (await ws("modern_schedule/settings"))["room_presets"]
-                assert books[room] == original
+                assert books[room] == {**original, "officeOnly":linked["officeOnly"]}
+                assert "officeOnly" not in books[room2]
                 assert await ws("modern_schedule/profiles") == {eid:p, second:other}
                 for key, value in ((room, 22.5), (room2, 19.0)):
                     items = books[key]
@@ -190,6 +193,67 @@ async def run(folder):
                 await block({})
                 state(22.5)
                 assert hass.states.get(second).attributes["temperature"] == 21
+                # Reproduce an existing 3.0.2 installation, including the previous
+                # generated device labels and unmodified copies of global profiles.
+                from copy import deepcopy
+                old_rooms = deepcopy(dict(entry.options))
+                old_rooms.pop("archived_imports")
+                for book in old_rooms["room_presets"].values():
+                    book["officeOnly"] = {"name":"Normal Büro", "temperature":20}
+                    book["storage"] = {"name":"Normal Lager", "temperature":20.5}
+                    book["common"] = {"name":"Normal", "temperature":22.5}
+                    book["referenced"] = {"name":"Spezial", "temperature":20}
+                local = old_rooms["room_presets"][room2]
+                local["local"] = {"name":"Mein Büro", "temperature":21}
+                for role, name in (("comfort","Komfort"), ("eco","Eco")):
+                    key = f"default:{role}:{22.5 if role == 'comfort' else 18.0}"
+                    local.pop(old_rooms["defaults"][second][role])
+                    old_rooms["defaults"][second][role] = key
+                    local[key] = {"name":name+" · "+second, "temperature":22.5 if role=="comfort" else 18}
+                local["eco"]["temperature"] = 20
+                await block({"ms_room_"+room:"referenced", "ms_room_"+room2:"common"})
+                hass.config_entries.async_update_entry(entry, options=old_rooms)
+                assert await hass.config_entries.async_reload(entry.entry_id)
+                assert await Store(hass, 1, "modern_schedule.pre_cleanup."+entry.entry_id).async_load() == old_rooms
+                cleaned = (await ws("modern_schedule/settings"))["room_presets"]
+                assert "storage" not in cleaned[room] and "officeOnly" not in cleaned[room2]
+                assert "referenced" in cleaned[room] and "referenced" not in cleaned[room2]
+                assert {"storage", "common", "local"} <= cleaned[room2].keys()
+                assert all("climate." not in item["name"] for item in cleaned[room2].values())
+                assert entry.options["archived_imports"][room2]["officeOnly"]["temperature"] == 20
+                assert await hass.config_entries.async_reload(entry.entry_id)
+                assert (await ws("modern_schedule/settings"))["room_presets"] == cleaned
+                current = cleaned[room2]
+                # Vacation bindings cannot be discarded by resetting an implicit default.
+                vac_key = old_rooms["defaults"][second]["eco"]
+                vac = {**other, "vacation":"input_boolean.urlaub", "vacation_profile":vac_key}
+                await ws("modern_schedule/configure",climate=second,previous=other,profile=vac)
+                await ws("modern_schedule/settings",False,room=room2,previous=current,reset_default=vac_key,
+                         presets={k:v for k,v in current.items() if k != vac_key})
+                await ws("modern_schedule/configure",climate=second,previous=vac,profile=other)
+                for role in ("comfort", "eco"):
+                    key = old_rooms["defaults"][second][role]
+                    remaining = {k:v for k,v in current.items() if k != key}
+                    params = dict(room=room2,previous=current,presets=remaining)
+                    await ws("modern_schedule/settings",False,**params)
+                    await block({"ms_room_"+room2:key})
+                    await ws("modern_schedule/settings",False,reset_default=key,**params)
+                    if role == "comfort":
+                        await block({})
+                    else:
+                        await ws("schedule/update",name="Heizung Büro",schedule_id=helper,**{day:[]})
+                        await hass.async_block_till_done()
+                    assert hass.states.get(second).attributes["temperature"] == current[key]["temperature"]
+                    result = await ws("modern_schedule/settings",reset_default=key,**params)
+                    await hass.async_block_till_done()
+                    assert hass.states.get(second).attributes["temperature"] == remaining[role]["temperature"]
+                    assert result["defaults"][second][role] == role
+                    assert result["room_presets"][room] == cleaned[room]
+                    assert result["room_presets"][room2] == remaining
+                    current = remaining
+                assert await hass.config_entries.async_reload(entry.entry_id)
+                assert (await ws("modern_schedule/settings"))["room_presets"][room2] == current
+                print("PASS: 3.0.2 cleanup, scoped imports, backup, explicit references and confirmed default removal")
                 await block({"ms_profile":"night","ms_priority":"Hoch"})
                 state(19)
                 await ws("modern_schedule/configure",False,climate=second,previous=other,profile={**other,"priority_entity":selector,"priority":"Eco"})
@@ -409,7 +473,7 @@ async def restart(folder, expected):
     assert await bootstrap.async_from_config_dict({
         "homeassistant": {"latitude":52,"longitude":13,"elevation":30,"time_zone":"Europe/Berlin",
                           "unit_system":"metric","country":"DE"},
-        "http":{"server_host":"127.0.0.1","server_port":18485},"frontend":{},
+        "http":{"server_host":"127.0.0.1","server_port":int(os.environ.get("MS_TEST_PORT", "18485"))},"frontend":{},
     }, hass)
     await hass.async_start()
     try:

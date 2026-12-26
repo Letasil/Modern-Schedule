@@ -1,5 +1,10 @@
 # Prüfmatrix
 
+## 3.0.3
+
+- Der Core-Test simuliert eine 3.0.2-Installation mit übernommenen Profilen. Er prüft Sicherung, Archivierung, Erhalt lokaler Profile, Wiederholung, Löschschutz für explizite Verweise und die Sollwerte vor und nach bestätigtem Löschen beider Gerätestandards.
+- Der Browsertest wechselt zwischen Räumen, vergleicht die Profiloptionen, prüft die Meldung mit Plan und Uhrzeit, bricht das Löschen ab und bestätigt es erneut. Er kontrolliert die Eco-Anzeige beider Räume und lädt die Karte neu.
+
 ## 3.0.2
 
 Der Browsertest prüft die Überschrift und die Trennlinie der Übersicht, das Fehlen der Navigationsleiste und die drei Schaltflächen im geöffneten Raum. Er wechselt über **Räume** zurück zur Übersicht und öffnet einen anderen Raum.

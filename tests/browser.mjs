@@ -239,6 +239,8 @@ async function check(browser, profile, engine) {
     await checkHelp(dialog, /ausgewählten Raum/);
     const profileSelect = dialog.getByLabel("Temperaturprofil", { exact: true });
     assert.equal(await dialog.locator(".temperature, input[type=checkbox]").count(), 0);
+    assert.match(await profileSelect.textContent(), /Normal Büro/);
+    assert.doesNotMatch(await profileSelect.textContent(), /Normal Empfang/);
     await profileSelect.selectOption("comfort");
     await submit();
     assert.match(await monday.innerText(), /Komfort · 22,0 °C/);
@@ -250,6 +252,8 @@ async function check(browser, profile, engine) {
     };
     await choosePlan("empfang");
     await click(monday.locator(".block"));
+    assert.match(await profileSelect.textContent(), /Normal Empfang/);
+    assert.doesNotMatch(await profileSelect.textContent(), /Normal Büro/);
     await profileSelect.selectOption("night");
     await submit();
     assert.deepEqual(await blockData(), { ms_room_buero: "comfort", ms_room_empfang: "night" });
@@ -353,7 +357,7 @@ async function check(browser, profile, engine) {
     assert.equal(await byButton("Zweites Profil · 21,0 °C").count(),1);
     await clickButton("Nacht · 19,0 °C");
     await clickButton("Löschen", dialog);
-    await dialog.getByText("Profil noch in Verwendung", { exact: true }).waitFor();
+    await dialog.getByText(/Profil noch in Verwendung · Wochentags · Büro · Montag · 17:00–21:00/).waitFor();
     await click(dialog.getByRole("button", { name: /Schließt den Dialog/ }));
     await formDone();
     assert.doesNotMatch(await card.innerText(), /Priorität|Profilhelfer/i);
@@ -368,6 +372,21 @@ async function check(browser, profile, engine) {
     await dialog.getByLabel("Temperatur · °C", {exact:true}).fill("17,5");
     await submit();
     await clickButton("Woche");
+    assert.match(await card.locator(".legend").innerText(), /17,5 °C/);
+    await openProfiles("empfang");
+    assert.equal(await byButton("Normal Büro · 20,0 °C").count(), 0);
+    const migrated = "Eco · Standard · 16,5 °C";
+    await clickButton(migrated);
+    await clickButton("Löschen", dialog);
+    assert.match(await dialog.innerText(), /Eco · 18,0 °C/);
+    await closeAssignment();
+    await clickButton(migrated);
+    await clickButton("Löschen", dialog);
+    await submit("Löschen");
+    assert.equal(await byButton(migrated).count(), 0);
+    await clickButton("Woche");
+    assert.match(await card.locator(".legend").innerText(), /18,0 °C/);
+    await openRoom("buero");
     assert.match(await card.locator(".legend").innerText(), /17,5 °C/);
     for (const [room, temp] of [["buero","22,5"],["empfang","19,0"]]) {
       await openProfiles(room);
@@ -442,6 +461,7 @@ async function check(browser, profile, engine) {
     await byButton("Komfort · 22,5 °C").waitFor();
     await openProfiles("empfang");
     await byButton("Komfort · 19,0 °C").waitFor();
+    assert.equal(await byButton(migrated).count(), 0);
     assert.deepEqual(errors,[]);
     console.log(`PASS: ${engine} ${profile} · HTTP profile CRUD, independent settings, contextual help, schedules, card editor and DE/EN localization`);
   } catch (error) {
