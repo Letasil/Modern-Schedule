@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.4
+
+### Urlaubsprofil bei fehlendem Zeitplan
+
+Bei aktivem Urlaubsmodus setzt Modern-Schedule die Temperatur des zugeordneten Urlaubsprofils auch dann, wenn der Wochenplan fehlt oder Home Assistant seinen Zustand als `unknown` oder `unavailable` meldet. Kehrt der Plan zurück, bleibt das Urlaubsprofil bis zum Ausschalten des Urlaubsmodus aktiv. Danach gilt wieder der verfügbare Feiertags- oder Wochenplan.
+
+Nach dem Update Home Assistant neu starten und die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.4` aktualisieren. Anschließend geöffnete Karten neu laden.
+
 ## 3.0.3
 
 ### Raumprofile und übernommene Gerätestandards

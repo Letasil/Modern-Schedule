@@ -306,6 +306,21 @@ async def run(folder):
                              "vacation": "input_boolean.urlaub", "vacation_profile": "away"}
                 await ws("modern_schedule/configure", climate=eid, profile=overrides, previous=office)
                 state(20)
+                normal_id = holiday_ids[helper]
+                normal = hass.states.get(normal_id)
+                for missing in ("unavailable", "unknown", None):
+                    if missing is None:
+                        hass.states.async_remove(normal_id)
+                    else:
+                        hass.states.async_set(normal_id, missing)
+                    await hass.async_block_till_done();state(20)
+                    hass.states.async_set("input_boolean.urlaub", "on")
+                    await hass.async_block_till_done();state(16)
+                    hass.states.async_set(normal_id, normal.state, dict(normal.attributes))
+                    await hass.async_block_till_done();state(16)
+                    hass.states.async_set("input_boolean.urlaub", "off")
+                    await hass.async_block_till_done();state(20)
+
                 hass.states.async_set("input_boolean.urlaub", "on")
                 await hass.async_block_till_done();state(16)
                 hass.states.async_set("input_boolean.urlaub", "off")

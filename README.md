@@ -1,8 +1,8 @@
-# Modern-Schedule 3.0.3
+# Modern-Schedule 3.0.4
 
 Modern-Schedule ist eine Heizungssteuerung von [SmartSphere](https://www.smart-sphere.eu/) für Home Assistant. Eine Lovelace-Karte verbindet die Raumübersicht mit der Wochenplanung. Die Integration führt die Temperaturwechsel auch bei geschlossenem Browser aus.
 
-**[Modern-Schedule v3.0.3 herunterladen](https://github.com/Letasil/Modern-Schedule/releases/download/v3.0.3/modern_schedule.zip)**
+**[Modern-Schedule v3.0.4 herunterladen](https://github.com/Letasil/Modern-Schedule/releases/download/v3.0.4/modern_schedule.zip)**
 
 ![Wochenplan mit Komfort- und Nachtblöcken](docs/week-dark.png)
 
@@ -20,6 +20,14 @@ Modern-Schedule ist eine Heizungssteuerung von [SmartSphere](https://www.smart-s
 
 ![Wochenplan im hellen Design](docs/week-light.png)
 
+## Update auf 3.0.4
+
+### Urlaubsprofil bei fehlendem Zeitplan
+
+Bei aktivem Urlaubsmodus setzt Modern-Schedule die Temperatur des zugeordneten Urlaubsprofils auch dann, wenn der Wochenplan fehlt oder Home Assistant seinen Zustand als `unknown` oder `unavailable` meldet. Kehrt der Plan zurück, bleibt das Urlaubsprofil bis zum Ausschalten des Urlaubsmodus aktiv. Danach gilt wieder der verfügbare Feiertags- oder Wochenplan.
+
+Nach dem Update Home Assistant neu starten und die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.4` aktualisieren. Anschließend geöffnete Karten neu laden.
+
 ## Update auf 3.0.3
 
 ### Raumprofile und übernommene Gerätestandards
@@ -32,7 +40,7 @@ Modern-Schedule ist eine Heizungssteuerung von [SmartSphere](https://www.smart-s
 
 Vor dem Update ein Home-Assistant-Backup erstellen. Beim Upgrade von 3.0.0 bis 3.0.2 sichert die Integration die bisherigen Optionen unter `.storage/modern_schedule.pre_cleanup.<Eintrags-ID>`. Native Zeitpläne werden nicht umgeschrieben.
 
-Home Assistant nach dem Update neu starten und die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.3` aktualisieren. Anschließend geöffnete Karten neu laden.
+Home Assistant nach dem Update neu starten und die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.4` aktualisieren. Anschließend geöffnete Karten neu laden.
 
 
 ### Übersicht und Raumansicht
@@ -57,20 +65,20 @@ Erstelle ein Home-Assistant-Backup für einen möglichen Rückwechsel. Prüfe bi
 
 Die Integration sichert die bisherigen Optionen einmalig unter `.storage/modern_schedule.pre_room.<Eintrags-ID>`. Sie kopiert globale Profile pro Raum und erhält abweichende Komfort-, Eco- und Blockwerte als zusätzliche Profile. Native Helfer bleiben erhalten. Die Konfiguration von 3.0 ist mit der alten Karte und der alten WebSocket-Schnittstelle inkompatibel.
 
-Nach dem Update Home Assistant neu starten, die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.3` ändern und alle offenen Karten neu laden.
+Nach dem Update Home Assistant neu starten, die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.4` ändern und alle offenen Karten neu laden.
 
 **Umstieg von 1.x**
 
 - Prioritäten und die Ausgabe von Profilnamen an `input_select` entfallen. Prüfe vor dem Update eigene Automationen, die bisher auf diese Änderungen reagiert haben. Sichere deine Konfiguration für einen eventuellen Rückwechsel.
 - Vorhandene Auswahlhelfer und ihre Werte bleiben erhalten. Modern-Schedule entfernt die alten Verknüpfungen beim Start. Temperaturen, Profile, Raumzuordnungen und native Zeitpläne bleiben erhalten.
 - Alte Blockdaten unter `ms_priority` haben keine Wirkung mehr. Beim Speichern oder Kopieren eines Plans entfernt die Karte dieses Feld aus dem geschriebenen Plan. Andere Zusatzdaten bleiben erhalten.
-- In HACS die Integration aktualisieren, Home Assistant neu starten und die vorhandene Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.3` ändern. Danach alle geöffneten Dashboards neu laden.
+- In HACS die Integration aktualisieren, Home Assistant neu starten und die vorhandene Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.4` ändern. Danach alle geöffneten Dashboards neu laden.
 
 ## Installation
 
 1. Den Inhalt des Release-Anhangs **modern_schedule.zip** in **custom_components/modern_schedule/** entpacken.
 2. Home Assistant neu starten. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Modern-Schedule** auswählen. Für die Bearbeitung ist ein Administratorkonto erforderlich.
-3. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/modern_schedule_assets/panel.js?v=3.0.3` als JavaScript-Modul hinzufügen. Die Ressourcenverwaltung setzt gegebenenfalls den erweiterten Benutzermodus voraus.
+3. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/modern_schedule_assets/panel.js?v=3.0.4` als JavaScript-Modul hinzufügen. Die Ressourcenverwaltung setzt gegebenenfalls den erweiterten Benutzermodus voraus.
 4. Eine manuelle Karte hinzufügen. Die gleiche Oberfläche ist auch über die Seitenleiste erreichbar.
 
 ```yaml

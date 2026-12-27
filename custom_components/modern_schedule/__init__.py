@@ -219,20 +219,21 @@ class Controller:
         ):
             return
         vacation = self.hass.states.is_state(profile.get("vacation", ""), "on")
-        holiday = not vacation and self.holiday_active(profile)
-        holiday_helper = profile.get("holiday_helper") if holiday else None
-        alternate = self.holiday_state(self.schedule_entity(holiday_helper))
-        normal = self.schedule_entity(profile["helper"])
-        schedule = alternate or (self.hass.states.get(normal) if normal else None)
-        if schedule is None or schedule.state not in ("on", "off"):
-            return
+        if not vacation:
+            holiday_helper = profile.get("holiday_helper") if self.holiday_active(profile) else None
+            schedule = self.holiday_state(self.schedule_entity(holiday_helper))
+            if schedule is None:
+                normal = self.schedule_entity(profile["helper"])
+                schedule = self.hass.states.get(normal) if normal else None
+            if schedule is None or schedule.state not in ("on", "off"):
+                return
+
         room = room_id(self.hass, climate)
         items = dict(self.presets(room))
         defaults = self.entry.options["defaults"].get(climate, {})
-        active = schedule.state == "on"
         if vacation:
             key = profile.get("vacation_profile")
-        elif active:
+        elif schedule.state == "on":
             attrs = schedule.attributes
             try:
                 key = reference(attrs, room, defaults.get("comfort", "comfort"))
@@ -452,7 +453,7 @@ async def async_setup(hass, config):
 async def async_setup_entry(hass, entry):
     await migrate(hass, entry)
     ctl = Controller(hass, entry)
-    await panel_custom.async_register_panel(hass, frontend_url_path="modern-schedule", webcomponent_name="modern-schedule-panel", sidebar_title="Modern-Schedule", sidebar_icon="mdi:calendar-clock", module_url="/modern_schedule_assets/panel.js?v=3.0.3", require_admin=True)
+    await panel_custom.async_register_panel(hass, frontend_url_path="modern-schedule", webcomponent_name="modern-schedule-panel", sidebar_title="Modern-Schedule", sidebar_icon="mdi:calendar-clock", module_url="/modern_schedule_assets/panel.js?v=3.0.4", require_admin=True)
     hass.data[DOMAIN] = ctl
     ctl.watch()
 
