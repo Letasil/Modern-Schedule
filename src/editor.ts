@@ -1,3 +1,4 @@
+import { sortedPlans } from "./plans";
 import { LitElement, html, nothing } from "lit";
 import { Help, helpText } from "./help";
 import type { Hass } from "./native";
@@ -35,7 +36,7 @@ class ScheduleEditor extends LitElement {
 
   private async load(hass: Hass) {
     try {
-      this.plans = await hass.callWS<Schedule[]>({ type: "schedule/list" });
+      this.plans = sortedPlans(await hass.callWS<Schedule[]>({ type: "schedule/list" }), hass.language || "de");
     } catch {
       // Preserve the saved schedule as a selectable value while HA reloads.
       this.plans = [];

@@ -1,3 +1,4 @@
+import { sortedPlans } from "./plans";
 import { LitElement, html, nothing } from "lit";
 import type { Hass, HeatingTarget } from "./native";
 import { area } from "./area";
@@ -204,6 +205,8 @@ class Schedule extends LitElement {
   books: Data = {};
   defaults: Data = {};
   selected = "";
+  // A manual editor choice never changes the schedule controlling the thermostat.
+  private editingPlans = new Map<string, string>();
   private revision = 0;
 
   roomKey(id: string) {
@@ -451,14 +454,14 @@ class Schedule extends LitElement {
       this.ws("config/category_registry/list", { scope: "automation" }),
     ]);
     if (revision !== this.revision) return;
-    this.plans = plans;
+    this.plans = sortedPlans(plans, this.language);
     this.rooms = rooms;
     this.entities = settings.entities;
     this.targets = settings.targets;
     this.books = settings.room_presets;
     this.defaults = settings.defaults;
     this.categories = categories;
-    if (!this.plan) this.active = plans[0]?.id || "";
+    if (!this.plan) this.active = this.plans[0]?.id || "";
     this.requestUpdate();
   }
   show(kind: string, values: Data = {}) {
@@ -590,6 +593,12 @@ class Schedule extends LitElement {
       ? base?.eco || "eco" : this.reference(attr, room, base?.comfort || "comfort");
     return this.books[room]?.[key]?.name || this.t.missing;
   }
+  editingPlan(id: string, fallback: string) {
+    const chosen = this.editingPlans.get(this.roomKey(id));
+    const profile = this.rooms[id];
+    return chosen && (chosen === profile?.helper || chosen === profile?.holiday_helper)
+      && this.plans.some(plan => plan.id === chosen) ? chosen : fallback;
+  }
   settingsButton(id: string, name = this.name(id)) {
     return this.button(this.targets?.[id]?.group ? "group" : "assign", "⚙", () => this.assign(id), `${this.t.settings} · ${name}`);
   }
@@ -638,7 +647,7 @@ class Schedule extends LitElement {
                   @click=${() => {
                     if (plan) {
                       this.selected = this.roomKey(id);
-                      this.active = plan.id;
+                      this.active = this.editingPlan(id, plan.id);
                       this.mode = "week";
                     } else this.assign(id);
                   }}
@@ -1220,6 +1229,7 @@ class Schedule extends LitElement {
                 @change=${(e: any) => {
                   this.selected = room;
                   this.active = e.target.value;
+                  this.editingPlans.set(room, this.active);
                   this.mode = "week";
                 }}
               >
