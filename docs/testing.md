@@ -4,6 +4,8 @@
 
 Der Core-Test aktiviert den Urlaub bei aktivem Feiertagsplan und fehlendem, unbekanntem oder nicht verfügbarem Wochenplan. Er prüft den Wechsel von 20 °C auf 16 °C, den unveränderten Sollwert bei Rückkehr des Wochenplans und die Rückkehr auf 20 °C nach Urlaubsende.
 
+Der Browsertest prüft die Form des Zahnrad-Buttons und die Anzeige des Urlaubsprofils bei fehlendem Wochenplan.
+
 ## 3.0.3
 
 - Der Core-Test simuliert eine 3.0.2-Installation mit übernommenen Profilen. Er prüft Sicherung, Archivierung, Erhalt lokaler Profile, Wiederholung, Löschschutz für explizite Verweise und die Sollwerte vor und nach bestätigtem Löschen beider Gerätestandards.

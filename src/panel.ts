@@ -584,7 +584,7 @@ class Schedule extends LitElement {
   status(id: string, context: ReturnType<Schedule["scheduleContext"]>) {
     const p = this.rooms[id], s = context.state, attr = s?.attributes || {};
     if (!p) return this.legacy(id).length ? this.t.legacy : this.t.unassigned;
-    if (!s || !["on", "off"].includes(s.state)) return this.t.missing;
+    if (!context.vacation && (!s || !["on", "off"].includes(s.state))) return this.t.missing;
     const room = this.roomKey(id), base = this.defaults[id];
     const key = context.vacation ? p.vacation_profile : s.state === "off"
       ? base?.eco || "eco" : this.reference(attr, room, base?.comfort || "comfort");
@@ -607,8 +607,8 @@ class Schedule extends LitElement {
         const assigned = ids.filter((id) => this.rooms[id] || this.legacy(id).length);
         const shown = assigned.length ? assigned : ids.slice(0, 1);
         return html`<article>
-            <h3>${this.room(ids[0])}</h3>
-            ${shown.length === 1 ? this.settingsButton(shown[0], this.room(ids[0])) : nothing}
+            <div class="room-heading"><h3>${this.room(ids[0])}</h3>
+            ${shown.length === 1 ? this.settingsButton(shown[0], this.room(ids[0])) : nothing}</div>
             ${shown.map((id) => {
               const p = this.rooms[id],
                 group = this.targets?.[id]?.group,

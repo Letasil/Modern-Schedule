@@ -68,6 +68,12 @@ async function check(browser, profile, engine) {
     assert.equal(await read(() => typeof crypto.randomUUID), "undefined");
     const group = card.locator("article").filter({ hasText: "Heizgruppe Büro" });
     await group.waitFor();
+    const gear = byButton("Einstellungen · Büro", group);
+    await gear.waitFor();
+    assert.ok(await gear.evaluate(el => {
+      const { width, height } = el.getBoundingClientRect();
+      return width >= 1.8 * height && height >= 28 && parseFloat(getComputedStyle(el).borderRadius) >= height / 2;
+    }));
     assert.equal(await card.locator(".device").count(), 3);
     assert.doesNotMatch(await card.locator(".rooms").innerText(), /Heizkörper Büro|Heizkörper Besprechung|flur_a|Wohnzimmer/i);
     const displayed = await card.locator("article").allTextContents();
@@ -166,6 +172,8 @@ async function check(browser, profile, engine) {
     assert.match(await tooltip().innerText(), /der Feiertag endet oder der Zeitplan fehlt/);
     await clickButton("Hilfe", dialog);
     await holidaySchedule.selectOption("feiertag_buero");
+    await dialog.getByLabel("Urlaub", { exact: true }).selectOption("input_boolean.urlaub");
+    await dialog.getByLabel("Profil", { exact: true }).selectOption("away");
     assert.doesNotMatch(await dialog.innerText(), /Priorität/i);
     assert.ok(await allHaveHelp(dialog));
     await submit();
@@ -185,6 +193,14 @@ async function check(browser, profile, engine) {
       else delete fixture.states[id];
       fixture.card.hass = { ...fixture.card.hass };
     }, [id, value]);
+    const regular = await read(() => fixture.states["schedule.buero"]);
+    const vacation = await read(() => fixture.states["input_boolean.urlaub"]);
+    await publishState("schedule.buero", null);
+    await publishState("input_boolean.urlaub", { ...vacation, state: "on" });
+    await summary.getByText(/Abwesend/).waitFor();
+    await publishState("schedule.buero", regular);
+    await publishState("input_boolean.urlaub", vacation);
+    await summary.getByText(/Feiertag · Büro Feiertag/).waitFor();
     const workday = await read(() => fixture.states["binary_sensor.arbeitstag"]);
     const alternate = await read(() => fixture.states["schedule.feiertag_buero"]);
     await publishState("binary_sensor.arbeitstag", { ...workday, state: "off" });
