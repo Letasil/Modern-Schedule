@@ -1,5 +1,9 @@
 # Prüfmatrix
 
+## 3.0.5
+
+Der Browsertest öffnet bei aktivem Feiertag den regulären Plan, aktualisiert die Daten, wechselt den Raum und lädt die Seite neu. Er prüft die Auswahl und Wochenüberschrift, die unveränderte Zuordnung, die Feiertagsanzeige und die Reihenfolge der Zeitpläne in allen vier Auswahllisten.
+
 ## 3.0.4
 
 Der Core-Test aktiviert den Urlaub bei aktivem Feiertagsplan und fehlendem, unbekanntem oder nicht verfügbarem Wochenplan. Er prüft den Wechsel von 20 °C auf 16 °C, den unveränderten Sollwert bei Rückkehr des Wochenplans und die Rückkehr auf 20 °C nach Urlaubsende.

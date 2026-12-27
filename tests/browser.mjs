@@ -154,6 +154,12 @@ async function check(browser, profile, engine) {
     assert.ok(await allHaveHelp(dialog));
     await checkHelp(dialog, /Zeitplan/);
     assert.equal(await dialog.locator(".temperature").count(), 0);
+    const checkPlanOrder = async (menu) => {
+      const names = await menu.locator('option:not([value=""])').allTextContents();
+      assert.ok(names.length >= 2);
+      assert.deepEqual(names, [...names].sort(new Intl.Collator("de", { numeric: true, sensitivity: "base" }).compare));
+    };
+    await checkPlanOrder(dialog.getByLabel("Zeitplan", { exact: true }));
     const holidaySensor = dialog.getByLabel("Feiertagssensor", { exact: true });
     const holidaySchedule = dialog.getByLabel("Feiertags-Zeitplan", { exact: true });
     const holidayWeekday = dialog.getByLabel("Wochentag am Feiertag", { exact: true });
@@ -171,6 +177,7 @@ async function check(browser, profile, engine) {
     await click(holidaySchedule);
     assert.match(await tooltip().innerText(), /der Feiertag endet oder der Zeitplan fehlt/);
     await clickButton("Hilfe", dialog);
+    await checkPlanOrder(holidaySchedule);
     await holidaySchedule.selectOption("feiertag_buero");
     await dialog.getByLabel("Urlaub", { exact: true }).selectOption("input_boolean.urlaub");
     await dialog.getByLabel("Profil", { exact: true }).selectOption("away");
@@ -186,8 +193,19 @@ async function check(browser, profile, engine) {
     const summary = group.locator(".summary");
     assert.match(await summary.innerText(), /Feiertag · Büro Feiertag/);
     await click(summary);
-    assert.equal(await card.locator(".plans").inputValue(), "feiertag_buero");
+    const picker = card.locator(".plans");
+    assert.equal(await picker.inputValue(), "feiertag_buero");
+    await checkPlanOrder(picker);
+    await picker.selectOption("buero");
+    await card.locator(".week h2").filter({ hasText: "Wochentags · Büro" }).waitFor();
+    await read(() => fixture.card.refresh());
+    await openRoom("empfang");
+    await openRoom("buero");
+    assert.equal(await picker.inputValue(), "buero");
+    assert.match(await card.locator(".week h2").innerText(), /Wochentags · Büro/);
+    assert.deepEqual(await read(() => fixture.rooms["climate.heizgruppe_buero"]), saved);
     await clickButton("Räume");
+    assert.match(await summary.innerText(), /Feiertag · Büro Feiertag/);
     const publishState = (id, value) => read(([id, value]) => {
       if (value) fixture.states[id] = value;
       else delete fixture.states[id];
@@ -426,6 +444,7 @@ async function check(browser, profile, engine) {
     const editor = page.locator("modern-schedule-editor");
     await editor.getByLabel("Startansicht", { exact: true }).selectOption("week");
     await editor.getByLabel("Vorausgewählter Zeitplan", { exact: true }).selectOption("empfang");
+    await checkPlanOrder(editor.getByLabel("Vorausgewählter Zeitplan", { exact: true }));
     assert.equal(await read(() => window.savedConfig.legacy_option),"kept");
     assert.match(await week.locator("h2").innerText(),/Empfang/);
     assert.ok(await allHaveHelp(editor));
@@ -478,6 +497,16 @@ async function check(browser, profile, engine) {
     await openProfiles("empfang");
     await byButton("Komfort · 19,0 °C").waitFor();
     assert.equal(await byButton(migrated).count(), 0);
+    // A normal schedule selected during a holiday survives reloading the same tab.
+    await page.goto(url + "&holiday=1");
+    await summary.getByText(/Feiertag · Büro Feiertag/).waitFor();
+    await click(summary);
+    await picker.selectOption("buero");
+    await page.reload();
+    await summary.getByText(/Feiertag · Büro Feiertag/).waitFor();
+    await click(summary);
+    assert.equal(await picker.inputValue(), "buero");
+    assert.match(await card.locator(".week h2").innerText(), /Wochentags · Büro/);
     assert.deepEqual(errors,[]);
     console.log(`PASS: ${engine} ${profile} · HTTP profile CRUD, independent settings, contextual help, schedules, card editor and DE/EN localization`);
   } catch (error) {
