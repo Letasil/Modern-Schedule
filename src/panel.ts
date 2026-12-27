@@ -595,11 +595,25 @@ class Schedule extends LitElement {
       ? base?.eco || "eco" : this.reference(attr, room, base?.comfort || "comfort");
     return this.books[room]?.[key]?.name || this.t.missing;
   }
+  rememberPlan(room: string, plan: string) {
+    for (const [id] of this.planProfiles(plan)) {
+      if (this.roomKey(id) !== room) continue;
+      const key = this.selectionKey(id);
+      this.editingPlans.set(key, plan);
+      try {
+        sessionStorage.setItem(key, plan);
+      } catch { /* The in-memory choice still works. */ }
+    }
+  }
+  selectionKey(id: string) {
+    const { id: effective, vacation } = this.scheduleContext(id);
+    return "modern-schedule:plan:" + JSON.stringify([this.roomKey(id), id, effective, vacation]);
+  }
   editingPlan(id: string, fallback: string) {
-    const room = this.roomKey(id);
-    let chosen = this.editingPlans.get(room);
+    const key = this.selectionKey(id);
+    let chosen = this.editingPlans.get(key);
     try {
-      chosen ??= sessionStorage.getItem("modern-schedule:plan:" + room) ?? undefined;
+      chosen ??= sessionStorage.getItem(key) ?? undefined;
     } catch { /* Storage may be disabled in embedded dashboards. */ }
     const profile = this.rooms[id];
     return chosen && (chosen === profile?.helper || chosen === profile?.holiday_helper)
@@ -659,7 +673,7 @@ class Schedule extends LitElement {
                   }}
                 >
                   <small
-                    >${group ? this.t.group + " · " : ""}${this.name(id)}${plan ? " · " + (context.alternate ? this.t.holiday + " · " : "") + plan.name : ""}</small
+                    >${group ? this.t.group + " · " : ""}${this.name(id)}${context.vacation ? " · " + this.t.vacation : plan ? " · " + (context.alternate ? this.t.holiday + " · " : "") + plan.name : ""}</small
                   ><strong
                     >${this.reading(id, "current_temperature")}</strong
                   >
@@ -667,10 +681,10 @@ class Schedule extends LitElement {
                     >${this.status(id, context)}${legacy.length ? " · " + legacy.length : ""} ·
                     ${this.reading(id, "temperature")}</span
                   >
-                  <small
+                  ${context.vacation ? nothing : html`<small
                     >${this.t.next} ·
                     ${next ? new Date(next).toLocaleString(this.hass.language, { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: (this.hass.config as any).time_zone }) : "—"}</small
-                  >
+                  >`}
                 </button>
                 ${shown.length > 1 ? this.settingsButton(id) : nothing}
                 </div>
@@ -884,7 +898,7 @@ class Schedule extends LitElement {
         p.holiday = d.holiday;
         if (d.holiday_helper) p.holiday_helper = d.holiday_helper;
       }
-      if (d.vacation && this.hass.states[d.vacation]) {
+      if (d.vacation) {
         if (!this.books[this.roomKey(d.id)]?.[d.vacation_profile]) throw Error(t.selectTemperatureProfile);
         p.vacation = d.vacation;
         p.vacation_profile = d.vacation_profile;
@@ -977,8 +991,8 @@ class Schedule extends LitElement {
               ${this.holidayWarnings(d).map((warning) => html`<p class="schedule-warning" role="status">${warning}</p>`)}
             ` : html`<p>${t.holidayInactive}</p>`}
           </fieldset>
-          ${sensors(/^(input_boolean|binary_sensor)\./).length ? html`
-            ${this.select("vacation", t.vacation, sensors(/^(input_boolean|binary_sensor)\./), t.none)}
+          ${d.vacation || sensors(/^(input_boolean|binary_sensor)\./).length ? html`
+            ${this.select("vacation", t.vacation, sensors(/^(input_boolean|binary_sensor)\./), t.none, `${d.vacation} · ${t.missing}`)}
             ${d.vacation ? this.select("vacation_profile", t.profile, presets, t.selectProfile) : nothing}` : nothing}
           <label
             >${t.automationCategory}<input
@@ -1235,10 +1249,7 @@ class Schedule extends LitElement {
                 @change=${(e: any) => {
                   this.selected = room;
                   this.active = e.target.value;
-                  this.editingPlans.set(room, this.active);
-                  try {
-                    sessionStorage.setItem("modern-schedule:plan:" + room, this.active);
-                  } catch { /* The in-memory choice still works. */ }
+                  this.rememberPlan(room, this.active);
                   this.mode = "week";
                 }}
               >
