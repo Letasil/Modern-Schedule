@@ -1,8 +1,8 @@
-# Modern-Schedule 3.0.5
+# Modern-Schedule 3.0.6
 
 Modern-Schedule ist eine Heizungssteuerung von [SmartSphere](https://www.smart-sphere.eu/) für Home Assistant. Eine Lovelace-Karte verbindet die Raumübersicht mit der Wochenplanung. Die Integration führt die Temperaturwechsel auch bei geschlossenem Browser aus.
 
-**[Modern-Schedule v3.0.5 herunterladen](https://github.com/Letasil/Modern-Schedule/releases/download/v3.0.5/modern_schedule.zip)**
+**[Modern-Schedule v3.0.6 herunterladen](https://github.com/Letasil/Modern-Schedule/releases/download/v3.0.6/modern_schedule.zip)**
 
 ![Wochenplan mit Komfort- und Nachtblöcken](docs/week-dark.png)
 
@@ -20,6 +20,16 @@ Modern-Schedule ist eine Heizungssteuerung von [SmartSphere](https://www.smart-s
 
 ![Wochenplan im hellen Design](docs/week-light.png)
 
+## Update auf 3.0.6
+
+### Ferien, Urlaub und Wochenansicht
+
+Bei aktivem Ferien- oder Feiertagssignal öffnet die Raumkarte zunächst den gültigen Feiertagsplan. Bei inaktivem Signal öffnet sie den regulären Plan. Die Wochenansicht merkt sich eine manuelle Auswahl im selben Tab getrennt nach Raum, Thermostat und wirksamem Plan. Dadurch bleibt die Auswahl beim Bearbeiten erhalten, ohne die Heizungssteuerung zu ändern.
+
+Im Urlaub zeigt die Raumkarte das Urlaubsprofil an und blendet den nächsten Schaltzeitpunkt des Wochenplans aus. Fehlt der Urlaubssensor vorübergehend, bleibt seine Zuordnung beim Speichern der Raumeinstellungen erhalten. Sie lässt sich weiterhin bewusst entfernen.
+
+Nach dem Update Home Assistant neu starten und die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.6` aktualisieren. Anschließend geöffnete Karten neu laden.
+
 ## Update auf 3.0.5
 
 ### Zeitpläne im selben Raum bearbeiten
@@ -30,7 +40,7 @@ Wenn der Feiertagsplan „Badezimmer Ferien“ aktiv ist, kannst du „Badezimme
 
 Die Zeitpläne in der Wochenansicht, in den Raumeinstellungen, bei der Feiertagszuordnung und im Karteneditor sind nach Namen sortiert. Zahlen werden in natürlicher Reihenfolge angezeigt, etwa „Raum 2“ vor „Raum 10“.
 
-Nach dem Update Home Assistant neu starten und die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.5` aktualisieren. Anschließend geöffnete Karten neu laden.
+Nach dem Update Home Assistant neu starten und die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.6` aktualisieren. Anschließend geöffnete Karten neu laden.
 
 ## Update auf 3.0.4
 
@@ -40,7 +50,7 @@ Bei aktivem Urlaubsmodus setzt Modern-Schedule die Temperatur des zugeordneten U
 
 Die Raumübersicht zeigt das aktive Urlaubsprofil auch bei fehlendem Wochenplan an. Die Zahnrad-Buttons haben jetzt die längliche Form mit abgerundeten Enden aus Modern-Thermostat.
 
-Nach dem Update Home Assistant neu starten und die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.5` aktualisieren. Anschließend geöffnete Karten neu laden.
+Nach dem Update Home Assistant neu starten und die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.6` aktualisieren. Anschließend geöffnete Karten neu laden.
 
 ## Update auf 3.0.3
 
@@ -54,7 +64,7 @@ Nach dem Update Home Assistant neu starten und die Dashboard-Ressource auf `/mod
 
 Vor dem Update ein Home-Assistant-Backup erstellen. Beim Upgrade von 3.0.0 bis 3.0.2 sichert die Integration die bisherigen Optionen unter `.storage/modern_schedule.pre_cleanup.<Eintrags-ID>`. Native Zeitpläne werden nicht umgeschrieben.
 
-Home Assistant nach dem Update neu starten und die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.5` aktualisieren. Anschließend geöffnete Karten neu laden.
+Home Assistant nach dem Update neu starten und die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.6` aktualisieren. Anschließend geöffnete Karten neu laden.
 
 
 ### Übersicht und Raumansicht
@@ -79,20 +89,20 @@ Erstelle ein Home-Assistant-Backup für einen möglichen Rückwechsel. Prüfe bi
 
 Die Integration sichert die bisherigen Optionen einmalig unter `.storage/modern_schedule.pre_room.<Eintrags-ID>`. Sie kopiert globale Profile pro Raum und erhält abweichende Komfort-, Eco- und Blockwerte als zusätzliche Profile. Native Helfer bleiben erhalten. Die Konfiguration von 3.0 ist mit der alten Karte und der alten WebSocket-Schnittstelle inkompatibel.
 
-Nach dem Update Home Assistant neu starten, die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.5` ändern und alle offenen Karten neu laden.
+Nach dem Update Home Assistant neu starten, die Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.6` ändern und alle offenen Karten neu laden.
 
 **Umstieg von 1.x**
 
 - Prioritäten und die Ausgabe von Profilnamen an `input_select` entfallen. Prüfe vor dem Update eigene Automationen, die bisher auf diese Änderungen reagiert haben. Sichere deine Konfiguration für einen eventuellen Rückwechsel.
 - Vorhandene Auswahlhelfer und ihre Werte bleiben erhalten. Modern-Schedule entfernt die alten Verknüpfungen beim Start. Temperaturen, Profile, Raumzuordnungen und native Zeitpläne bleiben erhalten.
 - Alte Blockdaten unter `ms_priority` haben keine Wirkung mehr. Beim Speichern oder Kopieren eines Plans entfernt die Karte dieses Feld aus dem geschriebenen Plan. Andere Zusatzdaten bleiben erhalten.
-- In HACS die Integration aktualisieren, Home Assistant neu starten und die vorhandene Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.5` ändern. Danach alle geöffneten Dashboards neu laden.
+- In HACS die Integration aktualisieren, Home Assistant neu starten und die vorhandene Dashboard-Ressource auf `/modern_schedule_assets/panel.js?v=3.0.6` ändern. Danach alle geöffneten Dashboards neu laden.
 
 ## Installation
 
 1. Den Inhalt des Release-Anhangs **modern_schedule.zip** in **custom_components/modern_schedule/** entpacken.
 2. Home Assistant neu starten. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Modern-Schedule** auswählen. Für die Bearbeitung ist ein Administratorkonto erforderlich.
-3. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/modern_schedule_assets/panel.js?v=3.0.5` als JavaScript-Modul hinzufügen. Die Ressourcenverwaltung setzt gegebenenfalls den erweiterten Benutzermodus voraus.
+3. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/modern_schedule_assets/panel.js?v=3.0.6` als JavaScript-Modul hinzufügen. Die Ressourcenverwaltung setzt gegebenenfalls den erweiterten Benutzermodus voraus.
 4. Eine manuelle Karte hinzufügen. Die gleiche Oberfläche ist auch über die Seitenleiste erreichbar.
 
 ```yaml

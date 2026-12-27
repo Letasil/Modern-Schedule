@@ -213,10 +213,19 @@ async function check(browser, profile, engine) {
     }, [id, value]);
     const regular = await read(() => fixture.states["schedule.buero"]);
     const vacation = await read(() => fixture.states["input_boolean.urlaub"]);
+    await publishState("input_boolean.urlaub", null);
+    await clickButton("Einstellungen · Büro", group);
+    const vacationSensor = dialog.getByLabel("Urlaub", { exact: true });
+    assert.equal(await vacationSensor.inputValue(), "input_boolean.urlaub");
+    assert.equal(await vacationSensor.locator("option:checked").isDisabled(), true);
+    await submit();
+    assert.deepEqual(await read(() => fixture.rooms["climate.heizgruppe_buero"]), saved);
     await publishState("schedule.buero", null);
     await publishState("input_boolean.urlaub", { ...vacation, state: "on" });
     await summary.getByText(/Abwesend/).waitFor();
     await publishState("schedule.buero", regular);
+    assert.match(await summary.innerText(), /Urlaub/);
+    assert.doesNotMatch(await summary.innerText(), /Nächster Wechsel|Wochentags · Büro|Büro Feiertag/);
     await publishState("input_boolean.urlaub", vacation);
     await summary.getByText(/Feiertag · Büro Feiertag/).waitFor();
     const workday = await read(() => fixture.states["binary_sensor.arbeitstag"]);
@@ -224,6 +233,11 @@ async function check(browser, profile, engine) {
     await publishState("binary_sensor.arbeitstag", { ...workday, state: "off" });
     await summary.getByText(/Wochentags · Büro/).waitFor();
     assert.doesNotMatch(await summary.innerText(), /Sonntag/);
+    await click(summary);
+    assert.equal(await picker.inputValue(), "buero");
+    await picker.selectOption("feiertag_buero");
+    await clickButton("Räume");
+    assert.match(await summary.innerText(), /Wochentags · Büro/);
     await publishState("binary_sensor.arbeitstag", null);
     await group.getByText(/Der Feiertagssensor ist nicht verfügbar/).waitFor();
     await clickButton("Einstellungen · Büro", group);
@@ -232,6 +246,9 @@ async function check(browser, profile, engine) {
     await submit();
     await publishState("binary_sensor.arbeitstag", workday);
     await summary.getByText(/Feiertag · Büro Feiertag/).waitFor();
+    await click(summary);
+    assert.equal(await picker.inputValue(), "buero");
+    await clickButton("Räume");
     await publishState("schedule.feiertag_buero", null);
     await group.getByText(/Der Feiertags-Zeitplan ist nicht verfügbar/).waitFor();
     await summary.getByText(/Wochentags · Büro/).waitFor();
@@ -246,6 +263,9 @@ async function check(browser, profile, engine) {
     await holidaySchedule.selectOption("");
     await submit();
     await summary.getByText(/Wochentags · Büro/).waitFor();
+    await click(summary);
+    assert.equal(await picker.inputValue(), "buero");
+    await clickButton("Räume");
     assert.ok(await read(() => fixture.rooms["climate.buero"]));
     assert.ok(await read(() => Object.keys(fixture.automations).some((key) => key.endsWith("/modern_schedule_heizgruppe_buero"))));
 

@@ -1,5 +1,9 @@
 # Prüfmatrix
 
+## 3.0.6
+
+Der Browsertest wechselt zwischen aktivem und inaktivem Feiertagssignal, bearbeitet jeweils einen anderen Plan und entfernt die Feiertagszuordnung. Er speichert den Raum bei fehlendem Urlaubssensor, prüft die gespeicherte Zuordnung und kontrolliert nach der Rückkehr des Sensors die Urlaubsanzeige ohne Schaltzeit.
+
 ## 3.0.5
 
 Der Browsertest öffnet bei aktivem Feiertag den regulären Plan, aktualisiert die Daten, wechselt den Raum und lädt die Seite neu. Er prüft die Auswahl und Wochenüberschrift, die unveränderte Zuordnung, die Feiertagsanzeige und die Reihenfolge der Zeitpläne in allen vier Auswahllisten.
