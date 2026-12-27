@@ -378,6 +378,8 @@ class Schedule extends LitElement {
     this.loaded = false;
   }
   updated() {
+    const picker = this.renderRoot.querySelector<HTMLSelectElement>("select.plans");
+    if (picker && picker.value !== this.active) picker.value = this.active;
     const dialog = this.renderRoot.querySelector("dialog");
     if (!this.draft && dialog?.open) {
       this.help?.hide();
@@ -594,7 +596,11 @@ class Schedule extends LitElement {
     return this.books[room]?.[key]?.name || this.t.missing;
   }
   editingPlan(id: string, fallback: string) {
-    const chosen = this.editingPlans.get(this.roomKey(id));
+    const room = this.roomKey(id);
+    let chosen = this.editingPlans.get(room);
+    try {
+      chosen ??= sessionStorage.getItem("modern-schedule:plan:" + room) ?? undefined;
+    } catch { /* Storage may be disabled in embedded dashboards. */ }
     const profile = this.rooms[id];
     return chosen && (chosen === profile?.helper || chosen === profile?.holiday_helper)
       && this.plans.some(plan => plan.id === chosen) ? chosen : fallback;
@@ -1230,6 +1236,9 @@ class Schedule extends LitElement {
                   this.selected = room;
                   this.active = e.target.value;
                   this.editingPlans.set(room, this.active);
+                  try {
+                    sessionStorage.setItem("modern-schedule:plan:" + room, this.active);
+                  } catch { /* The in-memory choice still works. */ }
                   this.mode = "week";
                 }}
               >
